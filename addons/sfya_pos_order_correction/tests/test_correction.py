@@ -10,6 +10,14 @@ class TestPosOrderCorrection(TestPoSCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        # The wizard is only available to the POS Order Correction group.
+        cls.env.user.sudo().write({
+            'groups_id': [Command.link(
+                cls.env.ref(
+                    'sfya_pos_order_correction.group_sfya_pos_order_correction'
+                ).id
+            )],
+        })
         cls.product = cls.env['product.product'].create({
             'name': 'Correction product',
             'available_in_pos': True,
