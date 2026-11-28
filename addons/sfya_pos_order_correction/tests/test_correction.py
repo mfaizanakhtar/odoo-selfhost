@@ -1,5 +1,5 @@
 from odoo import Command, fields
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import UserError
 from odoo.tests import tagged
 from odoo.addons.point_of_sale.tests.common import TestPoSCommon
 
@@ -279,15 +279,15 @@ class TestPosOrderCorrection(TestPoSCommon):
         self.assertEqual(correction.line_ids.new_price_unit, 1100)
 
     def test_rejects_cash_payment_price_change(self):
-        order = self._order(self.customer, 1000)
-        invoice = self._invoice(self.customer, 1000)
-        self._link(order, invoice)
+        order = self._order(self.customer, 1000, state='draft')
         self.env['pos.payment'].create({
             'pos_order_id': order.id,
             'amount': 10.0,
             'payment_method_id': self.cash_pm1.id,
             'payment_date': fields.Datetime.now(),
         })
+        invoice = self._invoice(self.customer, 1000)
+        self._link(order, invoice)
 
         with self.assertRaises(UserError):
             self._wizard(order, self.customer, price=1100).action_apply()
@@ -380,9 +380,12 @@ class TestPosOrderCorrection(TestPoSCommon):
         )
 
     def test_quantity_correction_rejects_lot_tracked_product(self):
-        product = self.stock_product.copy({
+        product = self.env['product.product'].create({
             'name': 'Correction lot product',
+            'available_in_pos': True,
+            'is_storable': True,
             'tracking': 'lot',
+            'taxes_id': [Command.clear()],
         })
         order = self._order(
             self.customer, amount=400, product=product, qty=4,
@@ -418,15 +421,15 @@ class TestPosOrderCorrection(TestPoSCommon):
             self._wizard(order, self.other_customer).action_apply()
 
     def test_rejects_cash_payment_customer_change(self):
-        order = self._order(self.customer, 1000)
-        invoice = self._invoice(self.customer, 1000)
-        self._link(order, invoice)
+        order = self._order(self.customer, 1000, state='draft')
         self.env['pos.payment'].create({
             'pos_order_id': order.id,
             'amount': 10.0,
             'payment_method_id': self.cash_pm1.id,
             'payment_date': fields.Datetime.now(),
         })
+        invoice = self._invoice(self.customer, 1000)
+        self._link(order, invoice)
 
         with self.assertRaises(UserError):
             self._wizard(order, self.other_customer).action_apply()
@@ -480,7 +483,7 @@ class TestPosOrderCorrection(TestPoSCommon):
         })
         wizard = self._wizard(order, self.other_customer)
 
-        with self.assertRaises((AccessError, UserError)):
+        with self.assertRaises(UserError):
             wizard.with_user(user).action_apply()
 
     def test_rejects_empty_reason(self):
