@@ -201,11 +201,24 @@ ledger was Rs 132,700. After the fix, the statement shows one sale, the correcte
 sale `SFYA/0923`, and one refund, closing at **Rs 132,700**.
 
 Both POS refund orders 1030 and 1032 were then removed from the POS order list.
-The posted credit note `RINV/2026/00101` remains and is shown as the statement's
-refund row; the original sale and the corrected sale are unchanged. The three
-stock pickings remain as done history: 1030's two pickings net to zero, and
-1032's return remains valid. The pre-cleanup backup is
+The posted credit note `RINV/2026/00101` remained and was shown as the
+statement's refund row. The pre-cleanup backup is
 `~/odoo-pre-1030-1032-cleanup-20261128T184403.dump`.
+
+### 28-Nov-2026 activity removal
+
+At the owner's request, the entire 28-Nov-2026 activity for Ali Noor Traders was
+deleted:
+
+- POS orders `SFYA/0922` and `SFYA/0923` and their payments;
+- invoices `INV/2026/00911` and `INV/2026/00912`;
+- credit note `RINV/2026/00101`;
+- their journal items and reconciliations;
+- the five stock transfers of that day, with stock restored to pre-28-Nov
+  levels.
+
+The customer's receivable dropped from Rs 132,700 to Rs 88,100, matching the
+statement. Pre-deletion backup: `~/odoo-pre-28nov-delete-20261128T210054.dump`.
 
 ## Related documents
 
