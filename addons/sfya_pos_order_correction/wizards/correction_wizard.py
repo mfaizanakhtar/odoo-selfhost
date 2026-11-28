@@ -531,8 +531,12 @@ class SfyaPosCorrectionWizardLine(models.TransientModel):
         required=True,
         ondelete='cascade',
     )
+    # Must stay client-writable: the web client strips readonly fields from
+    # One2many create commands, so a readonly required field would fail with
+    # "a mandatory field is not set" when the wizard is saved. The column is
+    # hidden in the view and its value is re-validated in _changed_lines().
     invoice_line_id = fields.Many2one(
-        'account.move.line', required=True, readonly=True,
+        'account.move.line', required=True,
     )
     product_id = fields.Many2one(
         'product.product',

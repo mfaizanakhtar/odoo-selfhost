@@ -531,3 +531,37 @@ class TestPosOrderCorrection(TestPoSCommon):
 
         self.assertEqual(order.lines.read(['qty', 'price_unit']), line_values)
         self.assertEqual(order.payment_ids.read(['amount']), payment_values)
+
+    def test_wizard_line_invoice_line_is_client_writable(self):
+        # The web client drops readonly fields from One2many create commands;
+        # a readonly required invoice_line_id fails on save. It must stay
+        # writable (hidden in the view) and re-validated server-side.
+        field = self.env['sfya.pos.correction.wizard.line']._fields[
+            'invoice_line_id'
+        ]
+        self.assertTrue(field.required)
+        self.assertFalse(field.readonly)
+
+    def test_wizard_saves_with_client_style_line_values(self):
+        # Simulates the payload the web client sends: only editable columns
+        # plus the (hidden, writable) invoice_line_id.
+        order = self._order(self.customer, 1000)
+        invoice = self._invoice(self.customer, 1000)
+        self._link(order, invoice)
+        invoice_line = invoice.invoice_line_ids.filtered(
+            lambda line: line.display_type == 'product'
+        )[:1]
+
+        wizard = self.env['sfya.pos.correction.wizard'].create({
+            'order_id': order.id,
+            'new_partner_id': self.customer.id,
+            'reason': 'Test correction',
+            'line_ids': [Command.create({
+                'invoice_line_id': invoice_line.id,
+                'new_qty': invoice_line.quantity,
+                'new_price_unit': invoice_line.price_unit,
+                'new_discount': 0.0,
+            })],
+        })
+        self.assertEqual(wizard.line_ids.invoice_line_id, invoice_line)
+        self.assertEqual(wizard.line_ids.product_id, invoice_line.product_id)
