@@ -179,10 +179,14 @@ its final Cloudflare health check received HTTP 403 from the GitHub runner. The
 Odoo container itself returned HTTP 200 for `/web/login` when checked from
 inside the server. No application error was found.
 
-The Odoo test suite was run on a fresh scratch database on the production host:
-**11 tests, 0 failures**. The scratch database and its filestore were then
-dropped. The new regression test covers a refund of an invoiced sale with no
-invoice and no payment.
+The Odoo test suites were run on fresh scratch databases on the production host
+and then dropped:
+
+- `sfya_customer_statement`: 11 tests, 0 failures.
+- `sfya_pos_order_correction`: 28 tests, 0 failures (after fixing the wizard's
+  `invoice_line_id` mandatory-field bug and four pre-existing test issues).
+
+The scratch databases and their filestores were removed after each run.
 
 For reference, the test command is:
 
