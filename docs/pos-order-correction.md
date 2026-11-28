@@ -200,10 +200,12 @@ The statement counted both, so it closed at Rs 84,900 while the receivable
 ledger was Rs 132,700. After the fix, the statement shows one sale, the corrected
 sale `SFYA/0923`, and one refund, closing at **Rs 132,700**.
 
-Order 1030 was then set to **Cancelled** with a general note. It still has no
-invoice, payment, or journal entry. Its two stock pickings remain as history and
-net to zero. The pre-cleanup backup is
-`~/odoo-pre-order-1030-cleanup-20261128T184102.dump`.
+Both POS refund orders 1030 and 1032 were then removed from the POS order list.
+The posted credit note `RINV/2026/00101` remains and is shown as the statement's
+refund row; the original sale and the corrected sale are unchanged. The three
+stock pickings remain as done history: 1030's two pickings net to zero, and
+1032's return remains valid. The pre-cleanup backup is
+`~/odoo-pre-1030-1032-cleanup-20261128T184403.dump`.
 
 ## Related documents
 
