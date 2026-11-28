@@ -200,6 +200,11 @@ The statement counted both, so it closed at Rs 84,900 while the receivable
 ledger was Rs 132,700. After the fix, the statement shows one sale, the corrected
 sale `SFYA/0923`, and one refund, closing at **Rs 132,700**.
 
+Order 1030 was then set to **Cancelled** with a general note. It still has no
+invoice, payment, or journal entry. Its two stock pickings remain as history and
+net to zero. The pre-cleanup backup is
+`~/odoo-pre-order-1030-cleanup-20261128T184102.dump`.
+
 ## Related documents
 
 - `docs/superpowers/specs/2026-11-22-pos-order-correction-design.md`
