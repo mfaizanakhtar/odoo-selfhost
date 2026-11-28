@@ -2,7 +2,7 @@
 
 **Status:** Merged to `main` in PR #4 and active on production. `sfya_customer_statement` is upgraded; `sfya_pos_order_correction` is installed. `SFYA/0810` was aligned to **ZM Zone (Lahore)** with audit record `CORR/2026/0001`.
 **Date:** 2026-11-22
-**Modules:** `sfya_customer_statement` (18.0.2.4.1), `sfya_pos_order_correction` (18.0.1.2.1)
+**Modules:** `sfya_customer_statement` (18.0.2.4.1), `sfya_pos_order_correction` (18.0.1.2.2)
 
 ## Why this exists
 
@@ -47,6 +47,11 @@ Supported corrections:
 The original POS order lines are kept for audit. The POS order form shows a
 correction group with the corrected invoice total. The **customer statement does
 not read or display that banner**.
+
+The wizard line's `invoice_line_id` is required but stays client-writable
+(hidden in the view). The web client drops readonly fields from One2many create
+commands, so a readonly required field would fail with a mandatory-field
+validation error when the wizard is saved.
 
 ### 3. Quantity and stock adjustment
 
