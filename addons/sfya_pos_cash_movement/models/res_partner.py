@@ -82,10 +82,17 @@ class ResPartner(models.Model):
             ('invoice_date', '!=', False),
         ], order='invoice_date desc, id desc')
         last_payments, last_bills = {}, {}
+        today = fields.Date.context_today(self.with_context(tz='Asia/Karachi'))
+        today_receivable = {}
         for payment in payments:
             last_payments.setdefault(payment.partner_id.id, payment)
         for bill in bills:
             last_bills.setdefault(bill.partner_id.id, bill)
+            if bill.invoice_date == today:
+                partner_id = bill.partner_id.id
+                today_receivable[partner_id] = (
+                    today_receivable.get(partner_id, 0) + bill.amount_residual_signed
+                )
         result = []
         can_statement = self._can_open_customer_overview_statement()
         for partner_id, name, balance in rows:
@@ -94,6 +101,7 @@ class ResPartner(models.Model):
             result.append({
                 'partner_id': partner_id, 'partner_name': name, 'balance': round(balance, 2),
                 'can_statement': can_statement,
+                'today_receivable': self.env.company.currency_id.round(today_receivable.get(partner_id, 0)),
                 'last_payment': payment and {
                     'date': fields.Date.to_string(payment.date), 'amount': payment.amount,
                     'currency': payment.currency_id.name, 'mode': payment.journal_id.name,
