@@ -11,7 +11,7 @@
 }
 
 @page sfya-customer-cash-sheet {
-    size: A4 landscape;
+    size: A4 portrait;
     margin: 12mm !important;
 }
 
@@ -118,12 +118,21 @@
     }
 
     body:has(.o_customer_overview_print) .o_customer_cash_sheet {
+        thead {
+            break-inside: avoid;
+        }
+
         th, td {
             border: 1px solid #aaa;
         }
 
+        th.o_cash_print_date {
+            text-align: right;
+            border: 0;
+        }
+
         tbody td {
-            height: 17mm;
+            height: 14mm;
         }
 
         .o_cash_write_in {

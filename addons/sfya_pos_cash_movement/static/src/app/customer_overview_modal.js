@@ -30,7 +30,7 @@ export class CustomerOverviewModal extends Component {
             dateTo: this._todayStr(),
             loading: true,
             error: "",
-            printGeneratedAt: new Date().toLocaleString(),
+            printGeneratedAt: Date.now(),
         });
         this._requestId = 0;
         this._tagsLoaded = false;
@@ -157,9 +157,20 @@ export class CustomerOverviewModal extends Component {
         return rows.reduce((total, row) => total + (isBalances ? row.balance : row.amount), 0);
     }
 
+    get printGeneratedLabel() {
+        return new Date(this.state.printGeneratedAt).toLocaleString();
+    }
+
+    get printDate() {
+        return new Intl.DateTimeFormat("en-PK", {
+            dateStyle: "medium",
+            timeZone: "Asia/Karachi",
+        }).format(this.state.printGeneratedAt);
+    }
+
     async printCurrentView() {
         if (this._isUnmounted || !this.canPrint) return;
-        this.state.printGeneratedAt = new Date().toLocaleString();
+        this.state.printGeneratedAt = Date.now();
         // Let OWL paint the timestamp before the browser snapshots the report.
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         if (this._isUnmounted || !this.canPrint) return;

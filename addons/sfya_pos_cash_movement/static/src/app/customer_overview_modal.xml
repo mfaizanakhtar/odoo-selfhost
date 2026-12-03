@@ -162,10 +162,15 @@
                     Period: <t t-esc="state.appliedDateFrom"/> to
                     <t t-esc="state.appliedDateTo"/>
                 </p>
-                <p>Generated: <t t-esc="state.printGeneratedAt"/></p>
+                <p t-if="state.tab === 'collections'">Generated: <t t-esc="printGeneratedLabel"/></p>
                 <p t-if="state.tab === 'balances'">Staff: Write the cash received. Customer: Sign beside the amount to acknowledge payment.</p>
                 <table t-if="state.tab === 'balances'" class="o_customer_cash_sheet">
                     <thead>
+                        <tr>
+                            <th class="o_cash_print_date" t-att-colspan="state.includeLastBill ? 6 : 5">
+                                Print date: <span t-esc="printDate"/>
+                            </th>
+                        </tr>
                         <tr>
                             <th>Customer Name</th>
                             <th>Last Payment</th>
