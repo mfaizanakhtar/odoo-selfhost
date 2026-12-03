@@ -55,7 +55,7 @@
                                 <th class="text-end">Current Balance (PKR)</th>
                                 <th class="text-end">Today’s Collection</th>
                                 <th>Last Bill</th>
-                                <th class="text-end">Statement</th>
+                                <th class="text-end pe-4">Statement</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -73,7 +73,7 @@
                                         t-att-class="{ 'text-danger': row.balance > 0, 'text-success': row.balance &lt; 0 }">
                                         <t t-esc="row.balance.toLocaleString('en-PK', { minimumFractionDigits: 2 })"/>
                                     </td>
-                                    <td class="text-end text-nowrap">
+                                    <td class="text-end text-break">
                                         <div t-foreach="row.today_collections || []" t-as="collection" t-key="collection_index"
                                              t-esc="this.formatActivityAmount(collection) + ' · ' + collection.mode"/>
                                     </td>
@@ -84,9 +84,9 @@
                                         </t>
                                         <span t-else="" class="text-muted">—</span>
                                     </td>
-                                    <td class="text-end">
+                                    <td class="text-end pe-4">
                                         <button t-if="row.can_statement" type="button"
-                                                class="btn btn-sm btn-outline-primary"
+                                                class="btn btn-sm btn-outline-primary text-nowrap"
                                                 t-on-click.stop="() => this.openStatement(row)">Statement</button>
                                         <span t-else="" class="text-muted">—</span>
                                     </td>
