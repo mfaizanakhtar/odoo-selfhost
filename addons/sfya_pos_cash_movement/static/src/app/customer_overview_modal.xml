@@ -53,7 +53,7 @@
                                 <th>Customer Name</th>
                                 <th>Last Payment</th>
                                 <th class="text-end">Current Balance (PKR)</th>
-                                <th class="text-end">Today’s Receivable (PKR)</th>
+                                <th class="text-end">Today’s Collection</th>
                                 <th>Last Bill</th>
                                 <th class="text-end">Statement</th>
                             </tr>
@@ -74,7 +74,8 @@
                                         <t t-esc="row.balance.toLocaleString('en-PK', { minimumFractionDigits: 2 })"/>
                                     </td>
                                     <td class="text-end text-nowrap">
-                                        <t t-esc="(row.today_receivable || 0).toLocaleString('en-PK', { minimumFractionDigits: 2 })"/>
+                                        <div t-foreach="row.today_collections || []" t-as="collection" t-key="collection_index"
+                                             t-esc="this.formatActivityAmount(collection) + ' · ' + collection.mode"/>
                                     </td>
                                     <td>
                                         <t t-if="row.last_bill">
