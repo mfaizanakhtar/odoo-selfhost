@@ -10,6 +10,11 @@
     margin: 12mm !important;
 }
 
+@page sfya-customer-cash-sheet {
+    size: A4 landscape;
+    margin: 12mm !important;
+}
+
 @media print {
     html:has(.o_customer_overview_print),
     body:has(.o_customer_overview_print) {
@@ -102,6 +107,27 @@
                 text-align: right;
                 break-inside: avoid;
             }
+        }
+    }
+
+    html:has(.o_customer_cash_sheet),
+    body:has(.o_customer_cash_sheet),
+    body:has(.o_customer_cash_sheet) *:has(.o_customer_overview_print),
+    body:has(.o_customer_cash_sheet) .o_customer_overview_print {
+        page: sfya-customer-cash-sheet;
+    }
+
+    body:has(.o_customer_overview_print) .o_customer_cash_sheet {
+        th, td {
+            border: 1px solid #aaa;
+        }
+
+        tbody td {
+            height: 17mm;
+        }
+
+        .o_cash_write_in {
+            width: 18%;
         }
     }
 }
