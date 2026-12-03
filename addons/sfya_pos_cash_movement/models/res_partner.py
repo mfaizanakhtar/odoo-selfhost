@@ -1,5 +1,5 @@
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 
 class ResPartner(models.Model):
@@ -39,6 +39,8 @@ class ResPartner(models.Model):
     @api.model
     def get_customer_balances(self, tag_id=None):
         """Return partners with non-zero net balance (AR - AP) for POS overview."""
+        if not self.env.user.has_group('point_of_sale.group_pos_user'):
+            raise AccessError(_('Point of Sale access is required.'))
         tag_id = self._validate_customer_overview_tag(tag_id)
         self.env.cr.execute("""
             SELECT
@@ -67,7 +69,57 @@ class ResPartner(models.Model):
                 ('commercial_partner_id.category_id', 'in', [tag_id]),
             ]).ids)
             rows = [row for row in rows if row[0] in matching_partner_ids]
-        return [
-            {'partner_id': r[0], 'partner_name': r[1], 'balance': round(r[2], 2)}
-            for r in rows
-        ]
+        partner_ids = [row[0] for row in rows]
+        common = [('company_id', '=', self.env.company.id), ('partner_id', 'in', partner_ids)]
+        payments = self.env['account.payment'].sudo().search(common + [
+            ('payment_type', '=', 'inbound'), ('partner_type', '=', 'customer'),
+            ('state', 'in', ['in_process', 'paid']), ('move_id.state', '=', 'posted'),
+            ('sfya_salary_kind', '=', False),
+            ('destination_account_id.account_type', '=', 'asset_receivable'),
+        ], order='date desc, id desc')
+        bills = self.env['account.move'].sudo().search(common + [
+            ('move_type', '=', 'out_invoice'), ('state', '=', 'posted'),
+            ('invoice_date', '!=', False),
+        ], order='invoice_date desc, id desc')
+        last_payments, last_bills = {}, {}
+        for payment in payments:
+            last_payments.setdefault(payment.partner_id.id, payment)
+        for bill in bills:
+            last_bills.setdefault(bill.partner_id.id, bill)
+        result = []
+        can_statement = self._can_open_customer_overview_statement()
+        for partner_id, name, balance in rows:
+            payment = last_payments.get(partner_id)
+            bill = last_bills.get(partner_id)
+            result.append({
+                'partner_id': partner_id, 'partner_name': name, 'balance': round(balance, 2),
+                'can_statement': can_statement,
+                'last_payment': payment and {
+                    'date': fields.Date.to_string(payment.date), 'amount': payment.amount,
+                    'currency': payment.currency_id.name, 'mode': payment.journal_id.name,
+                },
+                'last_bill': bill and {
+                    'date': fields.Date.to_string(bill.invoice_date), 'amount': bill.amount_total,
+                    'currency': bill.currency_id.name,
+                },
+            })
+        return result
+
+    @api.model
+    def _can_open_customer_overview_statement(self):
+        return bool(self.env.ref(
+            'sfya_customer_statement.action_report_customer_statement', raise_if_not_found=False,
+        )) and self.env['sfya.statement.wizard'].has_access('create')
+
+    @api.model
+    def open_customer_overview_statement(self, partner_id):
+        if not self._can_open_customer_overview_statement():
+            raise UserError(_('Customer statements are not available to your user.'))
+        if type(partner_id) is not int:
+            raise UserError(_('Invalid customer.'))
+        partner = self.search([('id', '=', partner_id)])
+        if not partner:
+            raise UserError(_('Customer not found.'))
+        wizard = self.env['sfya.statement.wizard'].create({'partner_id': partner.id})
+        report = self.env.ref('sfya_customer_statement.action_report_customer_statement')
+        return f'/report/pdf/{report.report_name}/{wizard.id}'

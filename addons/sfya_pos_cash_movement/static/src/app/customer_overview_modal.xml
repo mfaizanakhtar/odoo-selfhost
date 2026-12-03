@@ -52,6 +52,9 @@
                             <tr>
                                 <th>Customer</th>
                                 <th class="text-end">Balance (PKR)</th>
+                                <th>Statement</th>
+                                <th>Last Payment</th>
+                                <th>Last Bill</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -61,6 +64,26 @@
                                     <td class="text-end fw-bold"
                                         t-att-class="{ 'text-danger': row.balance > 0, 'text-success': row.balance &lt; 0 }">
                                         <t t-esc="row.balance.toLocaleString('en-PK', { minimumFractionDigits: 2 })"/>
+                                    </td>
+                                    <td>
+                                        <button t-if="row.can_statement" type="button"
+                                                class="btn btn-sm btn-outline-primary"
+                                                t-on-click.stop="() => this.openStatement(row)">Statement</button>
+                                        <span t-else="" class="text-muted">—</span>
+                                    </td>
+                                    <td>
+                                        <t t-if="row.last_payment">
+                                            <div class="text-nowrap" t-esc="row.last_payment.date"/>
+                                            <small t-esc="this.formatActivityAmount(row.last_payment) + ' · ' + row.last_payment.mode"/>
+                                        </t>
+                                        <span t-else="" class="text-muted">—</span>
+                                    </td>
+                                    <td>
+                                        <t t-if="row.last_bill">
+                                            <div class="text-nowrap" t-esc="row.last_bill.date"/>
+                                            <small t-esc="this.formatActivityAmount(row.last_bill)"/>
+                                        </t>
+                                        <span t-else="" class="text-muted">—</span>
                                     </td>
                                 </tr>
                             </t>

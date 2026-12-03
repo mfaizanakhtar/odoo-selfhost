@@ -15,6 +15,7 @@ export class CustomerOverviewModal extends Component {
 
     setup() {
         this.pos = useService("pos");
+        this.notification = useService("notification");
         this.state = useState({
             tab: "balances",
             balances: [],
@@ -171,5 +172,27 @@ export class CustomerOverviewModal extends Component {
             mode: "collect",
             initialPartner: { id: row.partner_id, name: row.partner_name },
         });
+    }
+
+    formatActivityAmount(activity) {
+        return new Intl.NumberFormat(undefined, {
+            style: "currency", currency: activity.currency,
+        }).format(activity.amount);
+    }
+
+    async openStatement(row) {
+        const tab = window.open("about:blank", "_blank");
+        if (!tab) {
+            this.notification.add(_t("Allow pop-ups to open the statement."), { type: "warning" });
+            return;
+        }
+        tab.opener = null;
+        try {
+            const url = await this.pos.data.call("res.partner", "open_customer_overview_statement", [row.partner_id]);
+            tab.location.replace(url);
+        } catch (e) {
+            tab.close();
+            this.notification.add(e?.data?.message || _t("Could not open the statement."), { type: "danger" });
+        }
     }
 }
