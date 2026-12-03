@@ -4,6 +4,12 @@ from odoo.exceptions import AccessError, UserError
 
 class ResPartner(models.Model):
     _inherit = 'res.partner'
+    sfya_hide_pos_balances = fields.Boolean(
+        string='Hide from POS Outstanding Balances',
+        groups='point_of_sale.group_pos_manager',
+        copy=False,
+        help='Hide this customer from POS Outstanding Balances only. Accounting and checkout are unchanged.',
+    )
     is_shareholder = fields.Boolean(
         string='Shareholder / Partner',
         default=False,
@@ -42,6 +48,7 @@ class ResPartner(models.Model):
         if not self.env.user.has_group('point_of_sale.group_pos_user'):
             raise AccessError(_('Point of Sale access is required.'))
         tag_id = self._validate_customer_overview_tag(tag_id)
+        self.flush_model(['sfya_hide_pos_balances'])
         self.env.cr.execute("""
             SELECT
                 aml.partner_id,
@@ -55,6 +62,7 @@ class ResPartner(models.Model):
               AND am.state = 'posted'
               AND aml.partner_id IS NOT NULL
               AND aml.company_id = %s
+              AND rp.sfya_hide_pos_balances IS NOT TRUE
             GROUP BY aml.partner_id, rp.name
             HAVING ABS(SUM(aml.debit) - SUM(aml.credit)) > 0.005
             ORDER BY balance DESC
