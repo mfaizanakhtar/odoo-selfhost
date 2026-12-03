@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="view_partner_form_sfya_pos_balances" model="ir.ui.view">
+        <field name="name">res.partner.form.inherit.sfya.pos.balances</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='sales_purchases']/group" position="inside">
+                <group string="Point of Sale" groups="point_of_sale.group_pos_manager">
+                    <field name="sfya_hide_pos_balances"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
     <record id="view_partner_form_sfya_shareholder" model="ir.ui.view">
         <field name="name">res.partner.form.inherit.sfya.shareholder</field>
         <field name="model">res.partner</field>
