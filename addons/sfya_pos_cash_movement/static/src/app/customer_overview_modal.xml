@@ -163,16 +163,38 @@
                     <t t-esc="state.appliedDateTo"/>
                 </p>
                 <p>Generated: <t t-esc="state.printGeneratedAt"/></p>
-                <table t-if="state.tab === 'balances'">
+                <p t-if="state.tab === 'balances'">Staff: Write the cash received. Customer: Sign beside the amount to acknowledge payment.</p>
+                <table t-if="state.tab === 'balances'" class="o_customer_cash_sheet">
                     <thead>
-                        <tr><th>Customer</th><th class="amount">Balance (PKR)</th></tr>
+                        <tr>
+                            <th>Customer Name</th>
+                            <th>Last Payment</th>
+                            <th class="amount">Current Balance (PKR)</th>
+                            <th t-if="state.includeLastBill">Last Bill</th>
+                            <th class="o_cash_write_in">Cash Collected (PKR)</th>
+                            <th class="o_cash_write_in">Customer Signature</th>
+                        </tr>
                     </thead>
                     <tbody>
                         <tr t-foreach="state.balances" t-as="row" t-key="row.partner_id">
-                            <td t-esc="row.partner_name"/>
+                            <td><strong t-esc="row.partner_name"/></td>
+                            <td>
+                                <t t-if="row.last_payment">
+                                    <div class="date" t-esc="row.last_payment.date"/>
+                                    <div t-esc="this.formatActivityAmount(row.last_payment) + ' · ' + row.last_payment.mode"/>
+                                </t>
+                            </td>
                             <td class="amount" t-esc="row.balance.toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })"/>
+                            <td t-if="state.includeLastBill">
+                                <t t-if="row.last_bill">
+                                    <div class="date" t-esc="row.last_bill.date"/>
+                                    <div t-esc="this.formatActivityAmount(row.last_bill)"/>
+                                </t>
+                            </td>
+                            <td/>
+                            <td/>
                         </tr>
-                        <tr t-if="!state.balances.length"><td colspan="2">No outstanding balances</td></tr>
+                        <tr t-if="!state.balances.length"><td t-att-colspan="state.includeLastBill ? 6 : 5">No outstanding balances</td></tr>
                     </tbody>
                 </table>
                 <table t-else="">
@@ -195,6 +217,10 @@
                 </p>
             </section>
             <t t-set-slot="footer">
+                <label t-if="state.tab === 'balances'" class="form-check-label me-2">
+                    <input type="checkbox" class="form-check-input me-1" t-model="state.includeLastBill"/>
+                    Include Last Bill
+                </label>
                 <button class="btn btn-primary" t-att-disabled="!canPrint" t-on-click="printCurrentView">
                     <i class="fa fa-print"/> Print view
                 </button>

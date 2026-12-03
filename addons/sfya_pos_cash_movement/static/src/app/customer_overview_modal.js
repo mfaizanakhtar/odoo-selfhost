@@ -18,6 +18,7 @@ export class CustomerOverviewModal extends Component {
         this.notification = useService("notification");
         this.state = useState({
             tab: "balances",
+            includeLastBill: false,
             balances: [],
             collections: [],
             tagOptions: [],
