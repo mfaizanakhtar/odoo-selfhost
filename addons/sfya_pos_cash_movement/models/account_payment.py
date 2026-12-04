@@ -1,3 +1,7 @@
+import json
+import math
+from uuid import uuid4
+
 from odoo import Command, _, api, fields, models
 from odoo.exceptions import UserError
 
@@ -57,6 +61,87 @@ class AccountPayment(models.Model):
         help='The cash-free journal entry (if any) that cleared the '
              'advance offset alongside this payment.',
     )
+
+    @api.model
+    def sfya_pos_review_bulk(self, session_id, entries):
+        session = self._sfya_bulk_session(session_id)
+        rows = self._sfya_bulk_rows(session, entries)
+        token = uuid4().hex
+        self.env['ir.config_parameter'].sudo().create({
+            'key': f'sfya.bulk.{self.env.uid}.{session.id}.{token}',
+            'value': json.dumps({'rows': rows}),
+        })
+        return {'token': token, 'rows': rows}
+
+    def _sfya_bulk_session(self, session_id):
+        if not self.env.user.has_group('point_of_sale.group_pos_user') or type(session_id) is not int:
+            raise UserError(_('Point of Sale access is required.'))
+        session = self.env['pos.session'].search([('id', '=', session_id), ('company_id', '=', self.env.company.id)])
+        if not session or (session.user_id != self.env.user
+                           and not self.env.user.has_group('point_of_sale.group_pos_manager')):
+            raise UserError(_('You cannot collect payments in this POS session.'))
+        return session
+
+    def _sfya_bulk_rows(self, session, entries):
+        if session.state != 'opened' or not isinstance(entries, list) or not 1 <= len(entries) <= 100:
+            raise UserError(_('An open session and 1–100 payment entries are required.'))
+        rows, seen = [], set()
+        journals = {j['id']: j for j in session.get_sfya_allowed_journals(session.id)}
+        date = fields.Date.today()
+        for i, entry in enumerate(entries, 1):
+            if not isinstance(entry, dict):
+                raise UserError(_('Invalid payment on row %s.', i))
+            pid, jid, amount = (entry.get(k) for k in ('partner_id', 'journal_id', 'amount'))
+            if type(pid) is not int or type(jid) is not int or jid not in journals or pid in seen:
+                raise UserError(_('Check the customer and payment method on row %s.', i))
+            partner = self.env['res.partner'].search([('id', '=', pid)])
+            journal = self.env['account.journal'].sudo().browse(jid)
+            currency = journal.currency_id or session.company_id.currency_id
+            if (not partner or self._sfya_resolve_partner_type(partner.sudo(), 'inbound') != 'customer'
+                    or type(amount) not in (int, float) or not 0 < amount <= 1e12
+                    or not math.isfinite(amount) or currency.is_zero(amount)
+                    or abs(currency.round(amount) - amount) > 1e-8):
+                raise UserError(_('Check the customer and amount on row %s.', i))
+            amount = currency.round(amount)
+            duplicate = bool(self.sudo().search_count([
+                ('company_id', '=', session.company_id.id), ('partner_id', '=', pid),
+                ('journal_id', '=', jid), ('amount', '=', amount), ('date', '=', date),
+                ('payment_type', '=', 'inbound'), ('partner_type', '=', 'customer'),
+                ('state', 'in', ['in_process', 'paid']),
+            ], limit=1))
+            rows.append(dict(partner_id=pid, journal_id=jid, amount=amount, partner_name=partner.name,
+                             journal_name=journal.name, currency=currency.name, date=str(date), duplicate=duplicate))
+            seen.add(pid)
+        return rows
+
+    @api.model
+    def sfya_pos_post_bulk(self, session_id, token, acknowledge_duplicates=False):
+        session = self._sfya_bulk_session(session_id)
+        if not isinstance(token, str) or len(token) != 32:
+            raise UserError(_('Review the payments before posting.'))
+        key = f'sfya.bulk.{self.env.uid}.{session.id}.{token}'
+        self.env.cr.execute('SELECT id, value FROM ir_config_parameter WHERE key = %s FOR UPDATE', (key,))
+        record = self.env.cr.fetchone()
+        if not record:
+            raise UserError(_('Review the payments before posting.'))
+        record_id, value = record
+        batch = json.loads(value)
+        if 'result' in batch:
+            return batch['result']
+        rows = self._sfya_bulk_rows(session, batch['rows'])
+        if rows != batch['rows']:
+            raise UserError(_('Payment details or duplicate warnings changed. Go back and review again.'))
+        if any(row['duplicate'] for row in rows) and acknowledge_duplicates is not True:
+            raise UserError(_('Acknowledge the possible duplicate payments before posting.'))
+        result = []
+        with self.env.cr.savepoint():
+            for row in rows:
+                try:
+                    result.append(self.sfya_pos_collect(session.id, row['partner_id'], row['amount'], row['journal_id']))
+                except UserError as error:
+                    raise UserError(_('%(customer)s: %(error)s', customer=row['partner_name'], error=str(error))) from error
+            self.env['ir.config_parameter'].sudo().browse(record_id).write({'value': json.dumps({'result': result})})
+        return result
 
     @api.model
     def sfya_pos_collect(self, session_id, partner_id, amount, journal_id, memo='', date=None):

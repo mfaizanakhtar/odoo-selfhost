@@ -7,6 +7,9 @@
                 <i class="fa fa-arrow-down text-success me-1"/>
                 Collect Payment
             </button>
+            <button class="control-button btn btn-secondary btn-lg py-5" t-on-click="openBulkCollect">
+                Bulk Collect Payments
+            </button>
             <button class="control-button btn btn-secondary btn-lg py-5 o_cash_movement_payout"
                     t-on-click="openPayout">
                 <i class="fa fa-arrow-up text-warning me-1"/>

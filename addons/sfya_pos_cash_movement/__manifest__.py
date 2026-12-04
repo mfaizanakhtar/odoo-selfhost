@@ -1,6 +1,6 @@
 {
     'name': 'SFYA POS Cash Movement',
-    'version': '18.0.6.0.18',
+    'version': '18.0.6.0.19',
     'summary': 'Collect Payment, Pay Out, Partner Drawing & Customer Overview on POS',
     'category': 'Point of Sale',
     'author': 'SFYA Enterprises',
@@ -15,6 +15,8 @@
         'point_of_sale._assets_pos': [
             'sfya_pos_cash_movement/static/src/app/cash_movement_modal.js',
             'sfya_pos_cash_movement/static/src/app/cash_movement_modal.xml',
+            'sfya_pos_cash_movement/static/src/app/bulk_collect_modal.js',
+            'sfya_pos_cash_movement/static/src/app/bulk_collect_modal.xml',
             'sfya_pos_cash_movement/static/src/app/customer_overview_modal.js',
             'sfya_pos_cash_movement/static/src/app/customer_overview_modal.xml',
             'sfya_pos_cash_movement/static/src/app/customer_overview_print.scss',
