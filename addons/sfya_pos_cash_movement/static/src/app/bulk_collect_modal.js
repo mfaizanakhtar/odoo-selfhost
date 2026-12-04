@@ -13,14 +13,17 @@ export class BulkCollectModal extends Component {
     setup() {
         this.pos = useService("pos");
         this.state = useState({ rows: [], journals: [], search: "", review: null,
+            tags: [], tagId: "", matchingIds: null,
             result: null, busy: false, error: "", acknowledged: false, uncertain: false });
         onWillStart(() => this.run(async () => {
-            const [rows, journals] = await Promise.all([
+            const [rows, journals, tags] = await Promise.all([
                 this.pos.data.call("res.partner", "get_customer_balances", []),
                 this.pos.data.call("pos.session", "get_sfya_allowed_journals", [this.pos.session.id]),
+                this.pos.data.call("res.partner", "get_customer_overview_tags", []),
             ]);
             this.state.rows = rows.map((row) => ({ ...row, amount: "", journal: "" }));
             this.state.journals = journals;
+            this.state.tags = tags;
         }));
     }
 
@@ -40,7 +43,22 @@ export class BulkCollectModal extends Component {
 
     get visibleRows() {
         const search = this.state.search.trim().toLowerCase();
-        return this.state.rows.filter((row) => row.partner_name.toLowerCase().includes(search));
+        const ids = this.state.matchingIds;
+        return this.state.rows.filter((row) =>
+            (!ids || ids.has(row.partner_id)) && row.partner_name.toLowerCase().includes(search));
+    }
+
+    async changeTag(event) {
+        const select = event.target;
+        const tagId = select.value;
+        await this.run(async () => {
+            const rows = tagId ? await this.pos.data.call("res.partner", "get_customer_balances", [], {
+                tag_id: Number(tagId),
+            }) : null;
+            this.state.matchingIds = rows ? new Set(rows.map((row) => row.partner_id)) : null;
+            this.state.tagId = tagId;
+        });
+        select.value = this.state.tagId;
     }
 
     get entries() {
