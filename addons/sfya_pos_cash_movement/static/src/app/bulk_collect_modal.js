@@ -13,7 +13,7 @@ export class BulkCollectModal extends Component {
     setup() {
         this.pos = useService("pos");
         this.state = useState({ rows: [], journals: [], search: "", review: null,
-            tags: [], tagId: "", matchingIds: null,
+            tags: [], tagId: null, matchingIds: null,
             result: null, busy: false, error: "", acknowledged: false, uncertain: false });
         onWillStart(() => this.run(async () => {
             const [rows, journals, tags] = await Promise.all([
@@ -50,15 +50,15 @@ export class BulkCollectModal extends Component {
 
     async changeTag(event) {
         const select = event.target;
-        const tagId = select.value;
+        const tagId = select.value ? Number(select.value) : null;
         await this.run(async () => {
             const rows = tagId ? await this.pos.data.call("res.partner", "get_customer_balances", [], {
-                tag_id: Number(tagId),
+                tag_id: tagId,
             }) : null;
             this.state.matchingIds = rows ? new Set(rows.map((row) => row.partner_id)) : null;
             this.state.tagId = tagId;
         });
-        select.value = this.state.tagId;
+        select.value = this.state.tagId ?? "";
     }
 
     get entries() {
