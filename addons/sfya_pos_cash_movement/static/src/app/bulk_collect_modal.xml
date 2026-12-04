@@ -38,7 +38,7 @@
                     <select class="form-select mt-1" t-on-change="changeTag" t-att-disabled="state.busy">
                         <option value="" t-att-selected="!state.tagId">All Customers</option>
                         <option t-foreach="state.tags" t-as="tag" t-key="tag.id"
-                                t-att-value="tag.id" t-att-selected="state.tagId === String(tag.id)" t-esc="tag.name"/>
+                                t-att-value="tag.id" t-att-selected="state.tagId === tag.id" t-esc="tag.name"/>
                     </select>
                 </label>
                 <input class="form-control mb-2" type="search" placeholder="Search customers…" aria-label="Search customers" t-model="state.search"/>
