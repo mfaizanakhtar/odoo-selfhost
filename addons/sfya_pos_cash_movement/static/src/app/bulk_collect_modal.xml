@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="sfya_pos_cash_movement.BulkCollectModal">
+        <Dialog title="'Bulk Collect Payments'" size="'lg'">
+            <div t-if="state.error" class="alert alert-danger" role="alert" t-esc="state.error"/>
+            <div t-if="state.result">
+                <h5>Payments recorded</h5>
+                <ul><li t-foreach="state.result" t-as="payment" t-key="payment.id">
+                    <t t-esc="payment.partner_name"/> — <strong t-esc="payment.name"/>
+                </li></ul>
+            </div>
+            <t t-elif="state.review">
+                <h5>Review payments — nothing has been posted yet</h5>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead><tr><th>Customer</th><th>Amount</th><th>Method</th><th>Date</th></tr></thead>
+                        <tbody><tr t-foreach="state.review.rows" t-as="row" t-key="row.partner_id">
+                            <td><t t-esc="row.partner_name"/> <small t-if="row.duplicate" class="text-danger">Possible duplicate</small></td>
+                            <td t-esc="format(row.amount, row.currency)"/>
+                            <td t-esc="row.journal_name"/><td t-esc="row.date"/>
+                        </tr></tbody>
+                    </table>
+                </div>
+                <div t-foreach="totals" t-as="total" t-key="total.journal_id">
+                    <strong t-esc="total.journal_name"/>: <t t-esc="format(total.amount, total.currency)"/>
+                </div>
+                <label t-if="hasDuplicates" class="mt-2">
+                    <input type="checkbox" t-model="state.acknowledged" t-att-disabled="state.busy"/>
+                    I checked the possible duplicates and intend to record these payments.
+                </label>
+                <div t-if="state.uncertain" class="alert alert-warning mt-2">
+                    Posting status is unknown. Use Confirm &amp; Post again to check the same batch. Do not start a new batch for these payments.
+                </div>
+            </t>
+            <t t-else="">
+                <input class="form-control mb-2" type="search" placeholder="Search customers…" aria-label="Search customers" t-model="state.search"/>
+                <div class="table-responsive" style="max-height: 50vh;">
+                    <table class="table table-sm align-middle">
+                        <thead class="sticky-top table-light"><tr>
+                            <th>Customer Name</th><th>Current Balance</th><th>Amount Received</th><th>Payment Method</th>
+                        </tr></thead>
+                        <tbody><tr t-foreach="visibleRows" t-as="row" t-key="row.partner_id">
+                            <td class="fw-bold" t-esc="row.partner_name"/>
+                            <td t-esc="format(row.balance)"/>
+                            <td><input class="form-control" type="number" min="0" step="any" t-model="row.amount"
+                                       t-att-aria-label="'Amount received — ' + row.partner_name" t-att-disabled="state.busy"/></td>
+                            <td><select class="form-select" t-model="row.journal" t-att-disabled="state.busy"
+                                        t-att-aria-label="'Payment method — ' + row.partner_name">
+                                <option value="">Choose method</option>
+                                <option t-foreach="state.journals" t-as="journal" t-key="journal.id" t-att-value="journal.id" t-esc="journal.name"/>
+                            </select></td>
+                        </tr></tbody>
+                    </table>
+                </div>
+                <p class="mb-0">Blank rows are skipped.</p>
+            </t>
+            <t t-set-slot="footer">
+                <t t-if="state.result"><button class="btn btn-secondary" t-on-click="props.close">Close</button></t>
+                <t t-elif="state.review">
+                    <button class="btn btn-secondary" t-on-click="back" t-att-disabled="state.busy || state.uncertain">Back to Edit</button>
+                    <button class="btn btn-primary" t-on-click="post" t-att-disabled="state.busy || (hasDuplicates &amp;&amp; !state.acknowledged)">Confirm &amp; Post</button>
+                </t>
+                <button t-else="" class="btn btn-primary" t-on-click="review" t-att-disabled="state.busy || !entries.length">
+                    Review <t t-esc="entries.length"/> payments
+                </button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

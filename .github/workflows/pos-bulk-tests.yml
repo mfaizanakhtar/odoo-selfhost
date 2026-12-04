@@ -1,0 +1,26 @@
+name: POS bulk payment tests
+
+on:
+  pull_request:
+    paths:
+      - 'addons/sfya_pos_cash_movement/**'
+      - '.github/workflows/pos-bulk-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  bulk-payment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated Odoo integration tests
+        run: |
+          docker network create pos-test
+          test_password=$(openssl rand -hex 24)
+          docker run -d --network pos-test --name db -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD="$test_password" postgres:16
+          docker run --rm --network pos-test -e HOST=db -e USER=odoo -e PASSWORD="$test_password" \
+            -v "$PWD/addons/sfya_pos_cash_movement:/mnt/extra-addons/sfya_pos_cash_movement:ro" \
+            odoo:18.0@sha256:b9fad113ae0274da19b769db65193bfdbcd1993128acd8b708bc842cbd7f4185 \
+            odoo -d pos_bulk_test -i sfya_pos_cash_movement --test-tags sfya_bulk_collect --stop-after-init --no-http
