@@ -1,10 +1,38 @@
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tools import float_compare
 
 
 class HrExpense(models.Model):
     _inherit = 'hr.expense'
+
+    sfya_pilot_session_id = fields.Many2one('pos.session', copy=False, readonly=True, index=True)
+    sfya_pilot_token = fields.Char(copy=False, readonly=True)
+    sfya_pilot_submitter_id = fields.Many2one('res.users', copy=False, readonly=True)
+    sfya_pilot_bank_reference = fields.Char(copy=False, readonly=True)
+    sfya_pilot_cash_line_ids = fields.Many2many('account.bank.statement.line', copy=False, readonly=True)
+
+    _sql_constraints = [
+        ('sfya_pilot_retry_unique', 'unique(sfya_pilot_session_id, sfya_pilot_token)',
+         'This POS expense submission has already been recorded.'),
+    ]
+
+    _sfya_pilot_fields = frozenset({
+        'sfya_pilot_session_id', 'sfya_pilot_token', 'sfya_pilot_submitter_id',
+        'sfya_pilot_bank_reference', 'sfya_pilot_cash_line_ids',
+    })
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su and (any(self._sfya_pilot_fields.intersection(vals) for vals in vals_list)
+                                or any(f'default_{key}' in self.env.context for key in self._sfya_pilot_fields)):
+            raise AccessError(_('POS expense audit fields are managed by the POS workflow.'))
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if not self.env.su and self._sfya_pilot_fields.intersection(vals):
+            raise AccessError(_('POS expense audit fields are managed by the POS workflow.'))
+        return super().write(vals)
 
     sfya_payment_source_journal_id = fields.Many2one(
         'account.journal',

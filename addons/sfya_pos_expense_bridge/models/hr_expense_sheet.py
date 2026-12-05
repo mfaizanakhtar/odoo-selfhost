@@ -1,4 +1,5 @@
-from odoo import models
+from odoo import _, models
+from odoo.exceptions import UserError
 
 
 class HrExpenseSheet(models.Model):
@@ -14,6 +15,38 @@ class HrExpenseSheet(models.Model):
             if prev.get(sheet.id) != 'done' and sheet.state == 'done':
                 sheet._sfya_push_pos_cash_out()
                 sheet._sfya_pay_bank_expenses()
+
+    def action_sheet_move_post(self):
+        result = super().action_sheet_move_post()
+        for sheet in self:
+            expenses = sheet.expense_line_ids.sudo().filtered('sfya_pilot_cash_line_ids')
+            if not expenses:
+                continue
+            if len(expenses) != 1 or len(sheet.expense_line_ids) != 1:
+                raise UserError(_('Post each POS cash expense on its original report.'))
+            expense = expenses.ensure_one()
+            payment = self.env['account.payment'].sudo().search([
+                ('move_id', 'in', sheet.account_move_ids.ids),
+            ]).ensure_one()
+            outstanding = payment._seek_for_lines()[0]
+            cash_lines = expense.sfya_pilot_cash_line_ids
+            if payment.is_matched and all(cash_lines.mapped('is_reconciled')):
+                continue
+            currency = expense.company_id.currency_id
+            if (len(outstanding) != 1 or outstanding.reconciled
+                    or cash_lines.pos_session_id != expense.sfya_pilot_session_id
+                    or cash_lines.journal_id != payment.journal_id
+                    or not currency.is_zero(sum(cash_lines.mapped('amount')) - outstanding.balance)):
+                raise UserError(_('The linked POS cash movements do not match this expense.'))
+            counterparts = self.env['account.move.line'].sudo()
+            for line in cash_lines:
+                _, suspense, _ = line._seek_for_lines()
+                if line.is_reconciled or len(suspense) != 1:
+                    raise UserError(_('A linked POS cash movement is not available for matching.'))
+                suspense.write({'account_id': outstanding.account_id.id})
+                counterparts |= suspense
+            (counterparts | outstanding).reconcile()
+        return result
 
     def _sfya_push_pos_cash_out(self):
         """Mirror POS-cash-routed expense lines as POS Cash Out on open session.
