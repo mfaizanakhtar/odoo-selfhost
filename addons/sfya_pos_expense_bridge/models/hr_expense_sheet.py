@@ -5,6 +5,22 @@ from odoo.exceptions import UserError
 class HrExpenseSheet(models.Model):
     _inherit = 'hr.expense.sheet'
 
+    def _sfya_check_linked_cash(self):
+        if self.sudo().expense_line_ids.filtered('sfya_pilot_cash_line_ids'):
+            raise UserError(_('This report has a linked POS cash movement. Do not reset, refuse, or delete it; contact Accounting to reverse the cash movement with its audit trail intact.'))
+
+    def _do_reset_approval(self):
+        self._sfya_check_linked_cash()
+        return super()._do_reset_approval()
+
+    def _do_refuse(self, reason):
+        self._sfya_check_linked_cash()
+        return super()._do_refuse(reason)
+
+    def unlink(self):
+        self._sfya_check_linked_cash()
+        return super().unlink()
+
     def _compute_state(self):
         # `state` is a stored compute that flips to 'done' when the entries
         # are posted (company_account) / payment registered. Direct write()
