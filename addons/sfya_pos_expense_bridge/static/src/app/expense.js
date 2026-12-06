@@ -15,6 +15,7 @@ class ExpenseDialog extends Component {
         this.token = crypto.randomUUID();
         this.state = useState({ journal: String(this.props.options.cash_id), product: "", amount: "",
             description: "", reference: "", confirmed: false, busy: false, error: "", report: false });
+        this.correction = useState({ id: "", amount: "", reason: "", confirmed: false, error: "", done: false });
     }
 
     get isCash() {
@@ -26,15 +27,48 @@ class ExpenseDialog extends Component {
         this.state.busy = true;
         this.state.error = "";
         try {
+            const file = this.receipt;
+            if (file?.size > 5 * 1024 * 1024) {
+                this.state.error = "Choose a receipt up to 5 MB.";
+                return;
+            }
+            const receipt = file && await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = reject;
+                reader.onload = () => resolve({ name: file.name, data: reader.result.split(",", 2)[1] });
+                reader.readAsDataURL(file);
+            });
             const result = await this.pos.data.call("pos.session", "sfya_record_expense", [
                 [this.pos.session.id], { token: this.token, product_id: this.state.product,
                     journal_id: this.state.journal, amount: this.state.amount,
                     description: this.state.description, bank_reference: this.state.reference,
-                    cash_confirmed: this.state.confirmed },
+                    cash_confirmed: this.state.confirmed, receipt },
             ]);
             this.state.report = result.report_id;
         } catch (error) {
             this.state.error = error?.data?.message || "Could not confirm submission. Retry in this window to avoid a duplicate.";
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
+    selectReceipt(event) {
+        this.receipt = event.target.files[0];
+    }
+
+    async correct() {
+        if (this.state.busy || this.correction.done) return;
+        const row = this.props.options.corrections.find((r) => r.id === Number(this.correction.id));
+        if (!row || !this.correction.confirmed) return;
+        this.state.busy = true;
+        this.correction.error = "";
+        try {
+            await this.pos.data.call("pos.session", "sfya_correct_expense_cash", [
+                [this.pos.session.id], row.id, row.total_amount_currency, this.correction.amount, this.correction.reason,
+            ]);
+            this.correction.done = true;
+        } catch (error) {
+            this.correction.error = error?.data?.message || "Could not confirm correction. Reopen this window to check the current amount.";
         } finally {
             this.state.busy = false;
         }
@@ -53,7 +87,8 @@ patch(ControlButtons.prototype, {
             }
         });
     },
-    openSfyaExpense() {
-        this.dialog.add(ExpenseDialog, { options: this.sfyaExpense.options });
+    async openSfyaExpense() {
+        const options = await this.pos.data.call("pos.session", "sfya_expense_options", [[this.pos.session.id]]);
+        if (options) this.dialog.add(ExpenseDialog, { options });
     },
 });

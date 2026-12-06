@@ -1,3 +1,5 @@
+from base64 import b64decode
+from binascii import Error as Base64Error
 from math import isfinite
 from uuid import UUID
 
@@ -28,8 +30,14 @@ class PosSession(models.Model):
         journals = self.payment_method_ids.sudo().mapped('journal_id').filtered(
             lambda j: j.company_id == self.company_id and (j == self.cash_journal_id or j.type == 'bank')
         )
+        corrections = []
+        if user.has_group('point_of_sale.group_pos_manager'):
+            corrections = self.env['hr.expense'].sudo().search([
+                ('sfya_pilot_session_id', '=', self.id), ('company_id', '=', self.company_id.id),
+                ('sfya_pilot_cash_line_ids', '!=', False), ('sheet_id.state', '=', 'submit'),
+            ], order='id desc').read(['name', 'total_amount_currency'])
         return {'products': products.read(['display_name']), 'journals': journals.read(['name']),
-                'cash_id': self.cash_journal_id.id}
+                'cash_id': self.cash_journal_id.id, 'corrections': corrections}
 
     def sfya_correct_expense_cash(self, expense_id, expected_amount, amount, reason):
         self.ensure_one()
@@ -134,6 +142,19 @@ class PosSession(models.Model):
         if not method:
             raise UserError(_('Configure the cash journal manual payment method first.'))
 
+        receipt = payload.get('receipt')
+        if receipt:
+            try:
+                name = receipt['name'].strip()
+                data = receipt['data']
+                if not 0 < len(name) <= 200 or not 0 < len(data) <= 7_000_000:
+                    raise ValueError()
+                content = b64decode(data, validate=True)
+                if len(content) > 5 * 1024 * 1024 or not content.startswith((b'%PDF-', b'\xff\xd8\xff', b'\x89PNG\r\n\x1a\n')):
+                    raise ValueError()
+            except (KeyError, TypeError, AttributeError, ValueError, Base64Error) as exc:
+                raise UserError(_('Choose a PDF, JPG or PNG receipt up to 5 MB.')) from exc
+
         with self.env.cr.savepoint():
             expense = expenses.create({
                 'name': description, 'employee_id': employee.id, 'company_id': self.company_id.id,
@@ -155,6 +176,10 @@ class PosSession(models.Model):
                 'payment_method_line_id': method.id, 'expense_line_ids': [(6, 0, expense.ids)],
             })
             report.action_submit_sheet()
+            if receipt:
+                self.env['ir.attachment'].sudo().create({
+                    'name': name, 'raw': content, 'res_model': 'hr.expense', 'res_id': expense.id,
+                })
         return {'report_id': report.id}
 
     def action_pos_session_open(self):

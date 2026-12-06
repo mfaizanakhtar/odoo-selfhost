@@ -25,10 +25,30 @@
                     </label>
                     <label t-if="isCash" class="form-label d-block"><input type="checkbox" required="required" t-model="state.confirmed"/> I confirm this cash was taken from the till.</label>
                     <label t-else="" class="form-label w-100">Completed bank payment reference<input class="form-control" required="required" maxlength="120" t-model="state.reference"/></label>
+                    <label class="form-label w-100">Receipt (optional)<input class="form-control" type="file" accept=".pdf,.jpg,.jpeg,.png" t-on-change="selectReceipt"/></label>
                     <p t-if="state.error" class="text-danger" role="alert" t-esc="state.error"/>
                     <button class="btn btn-primary" type="submit">Submit for Review</button>
                 </fieldset>
             </form>
+            <details t-if="props.options.corrections.length" class="mt-3">
+                <summary>Correct a submitted cash expense</summary>
+                <p t-if="correction.done" class="alert alert-success">Correction recorded.</p>
+                <form t-else="" t-on-submit.prevent="correct">
+                    <fieldset t-att-disabled="state.busy">
+                        <label class="form-label w-100">Expense
+                            <select class="form-select" t-model="correction.id" required="required">
+                                <option value="">Select expense</option>
+                                <option t-foreach="props.options.corrections" t-as="row" t-key="row.id" t-att-value="row.id"><t t-esc="row.name"/> — PKR <t t-esc="row.total_amount_currency"/></option>
+                            </select>
+                        </label>
+                        <label class="form-label w-100">Corrected total (PKR)<input class="form-control" type="number" min="0.01" step="0.01" required="required" t-model="correction.amount"/></label>
+                        <label class="form-label w-100">Reason<input class="form-control" required="required" maxlength="250" t-model="correction.reason"/></label>
+                        <label class="form-label d-block"><input type="checkbox" required="required" t-model="correction.confirmed"/> I confirm the cash difference was returned to or taken from this till.</label>
+                        <p t-if="correction.error" class="text-danger" role="alert" t-esc="correction.error"/>
+                        <button class="btn btn-primary" type="submit">Record Correction</button>
+                    </fieldset>
+                </form>
+            </details>
             <t t-set-slot="footer"><button class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Close</button></t>
         </Dialog>
     </t>
