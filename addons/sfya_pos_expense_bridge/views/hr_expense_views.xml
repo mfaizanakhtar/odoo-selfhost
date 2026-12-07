@@ -16,6 +16,12 @@
                        invisible="not pos_cash_session_id"/>
                 <field name="sfya_bank_move_id" readonly="1"
                        invisible="not sfya_bank_move_id"/>
+                <field name="sfya_pilot_reversal_reason" readonly="1"
+                       invisible="not sfya_pilot_reversal_reason"/>
+                <field name="sfya_pilot_reversed_by_id" readonly="1"
+                       invisible="not sfya_pilot_reversal_reason"/>
+                <field name="sfya_pilot_reversed_at" readonly="1"
+                       invisible="not sfya_pilot_reversal_reason"/>
             </xpath>
         </field>
     </record>
