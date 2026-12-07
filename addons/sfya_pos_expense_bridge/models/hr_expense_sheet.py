@@ -7,15 +7,29 @@ class HrExpenseSheet(models.Model):
 
     def _sfya_check_linked_cash(self):
         if self.sudo().expense_line_ids.filtered('sfya_pilot_cash_line_ids'):
-            raise UserError(_('This report has a linked POS cash movement. Do not reset, refuse, or delete it; contact Accounting to reverse the cash movement with its audit trail intact.'))
+            raise UserError(_('This report has a linked POS cash movement. Do not reset or delete it; refuse it only after its cash movement has been reversed with its audit trail intact.'))
+
+    def _sfya_unreversed_cash_expenses(self):
+        return self.sudo().expense_line_ids.filtered(
+            lambda expense: expense.sfya_pilot_cash_line_ids and not expense.sfya_pilot_reversal_line_ids
+        )
+
+    def _sfya_check_reversed_cash(self):
+        if self.sudo().expense_line_ids.filtered('sfya_pilot_reversal_line_ids'):
+            raise UserError(_('This report contains a reversed POS cash expense. It cannot be approved or posted; refuse it instead.'))
 
     def _do_reset_approval(self):
         self._sfya_check_linked_cash()
         return super()._do_reset_approval()
 
     def _do_refuse(self, reason):
-        self._sfya_check_linked_cash()
+        if self._sfya_unreversed_cash_expenses():
+            raise UserError(_('This report has a linked POS cash movement. Reverse the cash movement first, then refuse the report.'))
         return super()._do_refuse(reason)
+
+    def _do_approve(self):
+        self._sfya_check_reversed_cash()
+        return super()._do_approve()
 
     def unlink(self):
         self._sfya_check_linked_cash()
@@ -33,6 +47,7 @@ class HrExpenseSheet(models.Model):
                 sheet._sfya_pay_bank_expenses()
 
     def action_sheet_move_post(self):
+        self._sfya_check_reversed_cash()
         result = super().action_sheet_move_post()
         for sheet in self:
             expenses = sheet.expense_line_ids.sudo().filtered('sfya_pilot_cash_line_ids')

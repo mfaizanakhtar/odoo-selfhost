@@ -16,6 +16,7 @@ class ExpenseDialog extends Component {
         this.state = useState({ journal: String(this.props.options.cash_id), product: "", amount: "",
             description: "", reference: "", confirmed: false, busy: false, error: "", report: false });
         this.correction = useState({ id: "", amount: "", reason: "", confirmed: false, error: "", done: false });
+        this.reversal = useState({ id: "", reason: "", confirmed: false, error: "", done: false });
     }
 
     get isCash() {
@@ -69,6 +70,24 @@ class ExpenseDialog extends Component {
             this.correction.done = true;
         } catch (error) {
             this.correction.error = error?.data?.message || "Could not confirm correction. Reopen this window to check the current amount.";
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
+    async reverse() {
+        if (this.state.busy || this.reversal.done) return;
+        const row = this.props.options.reversals.find((r) => r.id === Number(this.reversal.id));
+        if (!row || !this.reversal.confirmed) return;
+        this.state.busy = true;
+        this.reversal.error = "";
+        try {
+            await this.pos.data.call("pos.session", "sfya_reverse_expense_cash", [
+                [this.pos.session.id], row.id, row.total_amount_currency, this.reversal.reason,
+            ]);
+            this.reversal.done = true;
+        } catch (error) {
+            this.reversal.error = error?.data?.message || "Could not confirm reversal. Reopen this window to check.";
         } finally {
             this.state.busy = false;
         }

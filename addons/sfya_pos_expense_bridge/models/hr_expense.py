@@ -11,6 +11,18 @@ class HrExpense(models.Model):
     sfya_pilot_submitter_id = fields.Many2one('res.users', copy=False, readonly=True)
     sfya_pilot_bank_reference = fields.Char(copy=False, readonly=True)
     sfya_pilot_cash_line_ids = fields.Many2many('account.bank.statement.line', copy=False, readonly=True)
+    sfya_pilot_reversal_line_ids = fields.Many2many(
+        'account.bank.statement.line',
+        relation='sfya_pos_expense_reversal_line_rel',
+        column1='expense_id', column2='statement_line_id',
+        copy=False, readonly=True,
+        help='Compensating POS Cash In lines that returned a rejected cash '
+             'expense to the till. The original cash-out lines are retained '
+             'for audit.',
+    )
+    sfya_pilot_reversal_reason = fields.Char(copy=False, readonly=True)
+    sfya_pilot_reversed_by_id = fields.Many2one('res.users', copy=False, readonly=True)
+    sfya_pilot_reversed_at = fields.Datetime(copy=False, readonly=True)
 
     _sql_constraints = [
         ('sfya_pilot_retry_unique', 'unique(sfya_pilot_session_id, sfya_pilot_token)',
@@ -20,6 +32,8 @@ class HrExpense(models.Model):
     _sfya_pilot_fields = frozenset({
         'sfya_pilot_session_id', 'sfya_pilot_token', 'sfya_pilot_submitter_id',
         'sfya_pilot_bank_reference', 'sfya_pilot_cash_line_ids',
+        'sfya_pilot_reversal_line_ids', 'sfya_pilot_reversal_reason',
+        'sfya_pilot_reversed_by_id', 'sfya_pilot_reversed_at',
     })
 
     @api.model_create_multi

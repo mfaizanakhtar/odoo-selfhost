@@ -31,13 +31,21 @@ class PosSession(models.Model):
             lambda j: j.company_id == self.company_id and (j == self.cash_journal_id or j.type == 'bank')
         )
         corrections = []
+        reversals = []
         if user.has_group('point_of_sale.group_pos_manager'):
-            corrections = self.env['hr.expense'].sudo().search([
+            linked_cash = [
                 ('sfya_pilot_session_id', '=', self.id), ('company_id', '=', self.company_id.id),
-                ('sfya_pilot_cash_line_ids', '!=', False), ('sheet_id.state', '=', 'submit'),
-            ], order='id desc').read(['name', 'total_amount_currency'])
+                ('sfya_pilot_cash_line_ids', '!=', False), ('sfya_pilot_reversal_line_ids', '=', False),
+            ]
+            corrections = self.env['hr.expense'].sudo().search(
+                linked_cash + [('sheet_id.state', '=', 'submit')], order='id desc',
+            ).read(['name', 'total_amount_currency'])
+            reversals = self.env['hr.expense'].sudo().search(
+                linked_cash + [('sheet_id.state', 'in', ('submit', 'approve', 'cancel'))], order='id desc',
+            ).read(['name', 'total_amount_currency'])
         return {'products': products.read(['display_name']), 'journals': journals.read(['name']),
-                'cash_id': self.cash_journal_id.id, 'corrections': corrections}
+                'cash_id': self.cash_journal_id.id, 'corrections': corrections,
+                'reversals': reversals}
 
     def sfya_correct_expense_cash(self, expense_id, expected_amount, amount, reason):
         self.ensure_one()
@@ -59,6 +67,7 @@ class PosSession(models.Model):
         expense = self.env['hr.expense'].sudo().search([
             ('id', '=', expense_id), ('sfya_pilot_session_id', '=', self.id),
             ('company_id', '=', self.company_id.id), ('sfya_pilot_cash_line_ids', '!=', False),
+            ('sfya_pilot_reversal_line_ids', '=', False),
         ], limit=1)
         if not expense or expense.sheet_id.state != 'submit' or amount <= 0:
             raise UserError(_('Only submitted POS cash expenses can be corrected.'))
@@ -77,6 +86,94 @@ class PosSession(models.Model):
             line = self.env['account.bank.statement.line'].sudo().create(vals)
             expense.write({'total_amount_currency': amount, 'sfya_pilot_cash_line_ids': [(4, line.id)]})
         return {'amount': expense.total_amount_currency}
+
+    def sfya_reverse_expense_cash(self, expense_id, expected_amount, reason):
+        """Return the full cash amount of a rejected, unposted POS expense.
+
+        Creates a compensating Cash In on this still-open session and keeps
+        the original Cash Out line, its move, and its links untouched. The
+        expense report is not refused here: an HR expense approver still
+        refuses it under the normal hr_expense permissions.
+        """
+        self.ensure_one()
+        self.check_access('read')
+        if not self.env.user.has_group('point_of_sale.group_pos_manager') or self.company_id != self.env.company:
+            raise AccessError(_('Only a POS manager can reverse this cash expense.'))
+        try:
+            expense_id = int(expense_id)
+            expected_amount = float(expected_amount)
+            reason = reason.strip()
+        except (ValueError, TypeError, AttributeError, OverflowError) as exc:
+            raise UserError(_('Enter a valid reversal reason.')) from exc
+        if not isfinite(expected_amount) or not 0 < expected_amount <= 1e9 or not 0 < len(reason) <= 250:
+            raise UserError(_('Enter a valid reversal reason.'))
+
+        currency = self.company_id.currency_id
+        expected_amount = currency.round(expected_amount)
+        self.env.flush_all()
+        self.env.cr.execute('SELECT state FROM pos_session WHERE id = %s FOR UPDATE', [self.id])
+        session_state = self.env.cr.fetchone()[0]
+
+        # Serialize against a concurrent correction/reversal for this expense.
+        self.env.cr.execute('SELECT id FROM hr_expense WHERE id = %s FOR UPDATE', [expense_id])
+        Expense = self.env['hr.expense'].sudo()
+        Expense.browse(expense_id).invalidate_recordset()
+        expense = Expense.search([
+            ('id', '=', expense_id), ('sfya_pilot_session_id', '=', self.id),
+            ('company_id', '=', self.company_id.id), ('sfya_pilot_cash_line_ids', '!=', False),
+        ], limit=1)
+        if not expense:
+            raise UserError(_('Only POS cash expenses from this session can be reversed.'))
+        if expense.sfya_pilot_reversal_line_ids:
+            return {
+                'amount': expense.total_amount_currency,
+                'line_id': expense.sfya_pilot_reversal_line_ids[0].id,
+                'already': True,
+            }
+        if session_state != 'opened':
+            raise UserError(_('Cash reversals require the original open POS session. Do not reopen a closed session; contact Accounting.'))
+
+        sheet = expense.sheet_id
+        if not sheet or sheet.state not in ('submit', 'approve', 'cancel'):
+            raise UserError(_('Only an unposted expense report can have its cash reversed. Contact Accounting to reverse a posted report.'))
+        if sheet.sudo().account_move_ids.filtered(lambda move: move.state == 'posted'):
+            raise UserError(_('This expense report is already posted. Contact Accounting to reverse it.'))
+
+        amount = currency.round(expense.total_amount_currency)
+        if amount <= 0 or not currency.is_zero(expected_amount - amount):
+            raise UserError(_('The expense amount changed. Refresh and retry.'))
+        cash_lines = expense.sfya_pilot_cash_line_ids
+        if (cash_lines.pos_session_id != self
+                or cash_lines.journal_id != self.cash_journal_id
+                or not currency.is_zero(sum(cash_lines.mapped('amount')) + amount)):
+            raise UserError(_('The linked POS cash movements do not match this expense.'))
+        if cash_lines.filtered('is_reconciled'):
+            raise UserError(_('A linked POS cash movement is already reconciled. Contact Accounting.'))
+        if cash_lines.filtered(lambda line: line.move_id.state != 'posted'):
+            raise UserError(_('A linked POS cash movement is not posted. Contact Accounting.'))
+
+        with self.env.cr.savepoint():
+            vals = self._prepare_account_bank_statement_line_vals(
+                self, 1, amount,
+                _('Expense reversal (%(user)s): %(reason)s', user=self.env.user.name, reason=reason),
+                {'translatedType': _('Cash In')},
+            )
+            line = self.env['account.bank.statement.line'].sudo().create(vals)
+            expense.write({
+                'sfya_pilot_reversal_line_ids': [(4, line.id)],
+                'sfya_pilot_reversal_reason': reason,
+                'sfya_pilot_reversed_by_id': self.env.user.id,
+                'sfya_pilot_reversed_at': fields.Datetime.now(),
+            })
+            sheet.sudo().message_post(body=_(
+                'POS cash expense reversed: %(amount)s %(currency)s returned to %(session)s. '
+                'Original cash movement(s) %(original)s retained; reversal Cash In %(reversal)s. '
+                'Reason: %(reason)s',
+                amount=amount, currency=currency.name, session=self.name,
+                original=', '.join(str(line_id) for line_id in cash_lines.ids),
+                reversal=line.id, reason=reason,
+            ))
+        return {'amount': amount, 'line_id': line.id, 'already': False}
 
     def sfya_record_expense(self, payload):
         self.ensure_one()

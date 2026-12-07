@@ -49,6 +49,24 @@
                     </fieldset>
                 </form>
             </details>
+            <details t-if="props.options.reversals.length" class="mt-3">
+                <summary>Reverse a rejected cash expense</summary>
+                <p t-if="reversal.done" class="alert alert-success">Cash reversal recorded. Refuse the report in Expenses to finish.</p>
+                <form t-else="" t-on-submit.prevent="reverse">
+                    <fieldset t-att-disabled="state.busy">
+                        <label class="form-label w-100">Expense
+                            <select class="form-select" t-model="reversal.id" required="required">
+                                <option value="">Select expense</option>
+                                <option t-foreach="props.options.reversals" t-as="row" t-key="row.id" t-att-value="row.id"><t t-esc="row.name"/> — PKR <t t-esc="row.total_amount_currency"/></option>
+                            </select>
+                        </label>
+                        <label class="form-label w-100">Reason<input class="form-control" required="required" maxlength="250" t-model="reversal.reason"/></label>
+                        <label class="form-label d-block"><input type="checkbox" required="required" t-model="reversal.confirmed"/> I confirm the full cash amount was returned to this till.</label>
+                        <p t-if="reversal.error" class="text-danger" role="alert" t-esc="reversal.error"/>
+                        <button class="btn btn-warning" type="submit">Reverse Cash Expense</button>
+                    </fieldset>
+                </form>
+            </details>
             <t t-set-slot="footer"><button class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Close</button></t>
         </Dialog>
     </t>
