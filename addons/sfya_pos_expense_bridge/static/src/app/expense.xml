@@ -6,30 +6,98 @@
         </xpath>
     </t>
     <t t-name="sfya_pos_expense_bridge.ExpenseDialog">
-        <Dialog title="'Record Expense'">
-            <div t-if="state.report" class="alert alert-success">Expense submitted for review. Report #<t t-esc="state.report"/>.</div>
-            <form t-else="" t-on-submit.prevent="submit">
-                <fieldset t-att-disabled="state.busy">
-                    <label class="form-label w-100">Category
-                        <select class="form-select" t-model="state.product" required="required">
-                            <option value="">Select category</option>
-                            <option t-foreach="props.options.products" t-as="product" t-key="product.id" t-att-value="product.id" t-esc="product.display_name"/>
-                        </select>
+        <Dialog title="'Bulk Expenses'">
+            <p class="text-muted mb-2">Add expenses through the day. Save now, post at day end.</p>
+            <t t-if="state.report">
+                <div class="alert alert-success">
+                    Expense report #<t t-esc="state.report"/> submitted for review.
+                </div>
+            </t>
+            <t t-else="">
+                <div t-if="state.loading" class="text-muted">Loading saved expenses…</div>
+                <t t-else="">
+                <div t-if="state.error" class="alert alert-danger py-2" role="alert" t-esc="state.error"/>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-2">
+                        <thead>
+                            <tr>
+                                <th scope="col">Category</th>
+                                <th scope="col">Description</th>
+                                <th scope="col">Amount (PKR)</th>
+                                <th scope="col">Payment Source</th>
+                                <th scope="col">Receipt</th>
+                                <th scope="col"/>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="state.rows" t-as="row" t-key="row.key">
+                                <td style="min-width: 10rem;">
+                                    <select class="form-select form-select-sm" t-model="row.product_id" t-att-disabled="state.busy">
+                                        <option value="">Select category</option>
+                                        <option t-foreach="state.products" t-as="product" t-key="product.id" t-att-value="product.id" t-esc="product.display_name"/>
+                                    </select>
+                                </td>
+                                <td style="min-width: 12rem;">
+                                    <input class="form-control form-control-sm" maxlength="250" placeholder="What was bought" t-model="row.description" t-att-disabled="state.busy"/>
+                                </td>
+                                <td style="min-width: 8rem;">
+                                    <input class="form-control form-control-sm" type="number" min="0.01" step="0.01" placeholder="0.00" t-model="row.amount" t-att-disabled="state.busy"/>
+                                </td>
+                                <td style="min-width: 11rem;">
+                                    <select class="form-select form-select-sm" t-model="row.journal_id" t-att-disabled="state.busy">
+                                        <option t-foreach="state.journals" t-as="journal" t-key="journal.id" t-att-value="journal.id" t-esc="journal.name"/>
+                                    </select>
+                                    <input t-if="!isCashRow(row)" class="form-control form-control-sm mt-1" maxlength="120" placeholder="Bank payment reference" t-model="row.bank_reference" t-att-disabled="state.busy"/>
+                                </td>
+                                <td style="min-width: 10rem;">
+                                    <input class="form-control form-control-sm" type="file" accept=".pdf,.jpg,.jpeg,.png" t-on-change="(ev) => this.selectReceipt(row, ev)" t-att-disabled="state.busy"/>
+                                    <small t-if="row.has_receipt" class="text-success d-block">Receipt attached</small>
+                                    <small t-if="hasPendingReceipt(row)" class="text-muted d-block">Receipt ready to save</small>
+                                </td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-danger" type="button" title="Remove row" t-on-click="() => this.removeRow(row)" t-att-disabled="state.busy">×</button>
+                                    <small t-if="row.error" class="text-danger d-block" role="alert" t-esc="row.error"/>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p t-if="!state.rows.length" class="text-muted">No expenses yet. Add the first one.</p>
+                <button class="btn btn-sm btn-outline-primary" type="button" t-on-click="addRow" t-att-disabled="state.busy">+ Add Expense</button>
+
+                <div t-if="state.rows.length" class="mt-3">
+                    <p class="mb-1"><strong>Totals by payment source:</strong>
+                        <span t-foreach="totals" t-as="total" t-key="total.id" class="me-3"><t t-esc="total.name"/>: PKR <t t-esc="formatAmount(total.amount)"/></span>
+                    </p>
+                    <p class="text-muted mb-2">
+                        <t t-if="anyDirty">Unsaved changes</t>
+                        <t t-else="">All changes saved</t>
+                        · <t t-esc="savedRows.length"/> saved today
+                    </p>
+                    <button class="btn btn-primary" type="button" t-on-click="save" t-att-disabled="state.busy">Save</button>
+                    <button t-if="savedRows.length" class="btn btn-success ms-2" type="button" t-on-click="reviewAndPost" t-att-disabled="state.busy">Review &amp; Post</button>
+                </div>
+
+                <div t-if="state.review" class="border rounded p-3 mt-3">
+                    <h5>Review &amp; Post</h5>
+                    <ul class="list-unstyled mb-2">
+                        <li t-foreach="savedRows" t-as="row" t-key="row.key">
+                            <t t-esc="productName(row.product_id)"/> — <t t-esc="row.description"/> —
+                            PKR <t t-esc="formatAmount(row.amount)"/> — <t t-esc="journalName(row.journal_id)"/>
+                        </li>
+                    </ul>
+                    <p class="mb-2"><strong>Totals by payment source:</strong>
+                        <span t-foreach="totals" t-as="total" t-key="total.id" class="me-3"><t t-esc="total.name"/>: PKR <t t-esc="formatAmount(total.amount)"/></span>
+                    </p>
+                    <label t-if="cashTotal > 0" class="form-label d-block">
+                        <input type="checkbox" t-model="state.confirmCash" t-att-disabled="state.busy"/>
+                        I confirm PKR <t t-esc="formatAmount(cashTotal)"/> was taken from this till.
                     </label>
-                    <label class="form-label w-100">Amount (PKR)<input class="form-control" type="number" min="0.01" step="0.01" required="required" t-model="state.amount"/></label>
-                    <label class="form-label w-100">Description<input class="form-control" required="required" maxlength="250" t-model="state.description"/></label>
-                    <label class="form-label w-100">Payment Source
-                        <select class="form-select" t-model="state.journal" required="required">
-                            <option t-foreach="props.options.journals" t-as="journal" t-key="journal.id" t-att-value="journal.id" t-esc="journal.name"/>
-                        </select>
-                    </label>
-                    <label t-if="isCash" class="form-label d-block"><input type="checkbox" required="required" t-model="state.confirmed"/> I confirm this cash was taken from the till.</label>
-                    <label t-else="" class="form-label w-100">Completed bank payment reference<input class="form-control" required="required" maxlength="120" t-model="state.reference"/></label>
-                    <label class="form-label w-100">Receipt (optional)<input class="form-control" type="file" accept=".pdf,.jpg,.jpeg,.png" t-on-change="selectReceipt"/></label>
-                    <p t-if="state.error" class="text-danger" role="alert" t-esc="state.error"/>
-                    <button class="btn btn-primary" type="submit">Submit for Review</button>
-                </fieldset>
-            </form>
+                    <p t-if="state.postError" class="text-danger" role="alert" t-esc="state.postError"/>
+                    <button class="btn btn-success" type="button" t-on-click="post" t-att-disabled="state.busy || (cashTotal > 0 &amp;&amp; !state.confirmCash)">Confirm &amp; Post</button>
+                </div>
+                </t>
+            </t>
             <details t-if="props.options.corrections.length" class="mt-3">
                 <summary>Correct a submitted cash expense</summary>
                 <p t-if="correction.done" class="alert alert-success">Correction recorded.</p>

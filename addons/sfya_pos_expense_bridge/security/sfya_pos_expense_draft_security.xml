@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="rule_sfya_pos_expense_draft_company" model="ir.rule">
+        <field name="name">POS expense draft: multi-company</field>
+        <field name="model_id" ref="model_sfya_pos_expense_draft"/>
+        <field name="global" eval="True"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+
+    <record id="rule_sfya_pos_expense_draft_user" model="ir.rule">
+        <field name="name">POS expense draft: own open session</field>
+        <field name="model_id" ref="model_sfya_pos_expense_draft"/>
+        <field name="groups" eval="[(4, ref('point_of_sale.group_pos_user'))]"/>
+        <field name="domain_force">[('session_id.user_id', '=', user.id), ('session_id.state', '=', 'opened')]</field>
+    </record>
+
+    <record id="rule_sfya_pos_expense_draft_manager" model="ir.rule">
+        <field name="name">POS expense draft: managers see session rows</field>
+        <field name="model_id" ref="model_sfya_pos_expense_draft"/>
+        <field name="groups" eval="[(4, ref('point_of_sale.group_pos_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+
+</odoo>

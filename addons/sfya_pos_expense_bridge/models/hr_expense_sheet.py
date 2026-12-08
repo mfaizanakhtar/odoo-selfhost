@@ -53,30 +53,37 @@ class HrExpenseSheet(models.Model):
             expenses = sheet.expense_line_ids.sudo().filtered('sfya_pilot_cash_line_ids')
             if not expenses:
                 continue
-            if len(expenses) != 1 or len(sheet.expense_line_ids) != 1:
-                raise UserError(_('Post each POS cash expense on its original report.'))
-            expense = expenses.ensure_one()
-            payment = self.env['account.payment'].sudo().search([
+            payments = self.env['account.payment'].sudo().search([
                 ('move_id', 'in', sheet.account_move_ids.ids),
-            ]).ensure_one()
-            outstanding = payment._seek_for_lines()[0]
-            cash_lines = expense.sfya_pilot_cash_line_ids
-            if payment.is_matched and all(cash_lines.mapped('is_reconciled')):
-                continue
-            currency = expense.company_id.currency_id
-            if (len(outstanding) != 1 or outstanding.reconciled
-                    or cash_lines.pos_session_id != expense.sfya_pilot_session_id
-                    or cash_lines.journal_id != payment.journal_id
-                    or not currency.is_zero(sum(cash_lines.mapped('amount')) - outstanding.balance)):
-                raise UserError(_('The linked POS cash movements do not match this expense.'))
-            counterparts = self.env['account.move.line'].sudo()
-            for line in cash_lines:
-                _, suspense, _ = line._seek_for_lines()
-                if line.is_reconciled or len(suspense) != 1:
-                    raise UserError(_('A linked POS cash movement is not available for matching.'))
-                suspense.write({'account_id': outstanding.account_id.id})
-                counterparts |= suspense
-            (counterparts | outstanding).reconcile()
+            ])
+            currency = sheet.company_id.currency_id
+            for expense in expenses:
+                # Company-paid reports create one payment per expense line, so
+                # pair each cash expense with the payment carrying its own
+                # expense_id. This keeps single-expense legacy reports working
+                # and also supports one bulk report with many cash rows.
+                payment = payments.filtered(
+                    lambda p: p.move_id.line_ids.expense_id == expense
+                )
+                if len(payment) != 1:
+                    raise UserError(_('The linked POS cash movements do not match this expense.'))
+                outstanding = payment._seek_for_lines()[0]
+                cash_lines = expense.sfya_pilot_cash_line_ids
+                if payment.is_matched and all(cash_lines.mapped('is_reconciled')):
+                    continue
+                if (len(outstanding) != 1 or outstanding.reconciled
+                        or cash_lines.pos_session_id != expense.sfya_pilot_session_id
+                        or cash_lines.journal_id != payment.journal_id
+                        or not currency.is_zero(sum(cash_lines.mapped('amount')) - outstanding.balance)):
+                    raise UserError(_('The linked POS cash movements do not match this expense.'))
+                counterparts = self.env['account.move.line'].sudo()
+                for line in cash_lines:
+                    _, suspense, _ = line._seek_for_lines()
+                    if line.is_reconciled or len(suspense) != 1:
+                        raise UserError(_('A linked POS cash movement is not available for matching.'))
+                    suspense.write({'account_id': outstanding.account_id.id})
+                    counterparts |= suspense
+                (counterparts | outstanding).reconcile()
         return result
 
     def _sfya_push_pos_cash_out(self):
