@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_company_form_sfya_whatsapp_receipt" model="ir.ui.view">
+        <field name="name">res.company.form.inherit.sfya.whatsapp.receipt</field>
+        <field name="model">res.company</field>
+        <field name="inherit_id" ref="base.view_company_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="WhatsApp Receipt"
+                      name="sfya_whatsapp_receipt"
+                      groups="point_of_sale.group_pos_manager">
+                    <group>
+                        <group string="Phone">
+                            <field name="sfya_whatsapp_country_code" placeholder="92"/>
+                        </group>
+                        <group string="Message">
+                            <field name="sfya_whatsapp_receipt_message" nolabel="1"/>
+                        </group>
+                    </group>
+                    <div class="text-muted">
+                        Placeholders: <code>{customer}</code>, <code>{company}</code>,
+                        <code>{invoice}</code>, <code>{total}</code>,
+                        <code>{date}</code>.
+                    </div>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

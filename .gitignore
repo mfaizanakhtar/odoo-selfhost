@@ -5,3 +5,6 @@ secrets/
 *.key
 backups/
 .build/
+
+__pycache__/
+*.pyc
