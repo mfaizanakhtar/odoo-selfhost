@@ -1,5 +1,36 @@
 import { patch } from "@web/core/utils/patch";
 import { PosOrder } from "@point_of_sale/app/models/pos_order";
+import { OrderReceipt } from "@point_of_sale/app/screens/receipt_screen/receipt/order_receipt";
+
+/**
+ * Layouts supported by this addon.
+ * Keep in sync with `sfya_receipt_layout` on pos.config and with the
+ * layout branches in static/src/app/order_receipt.xml.
+ */
+export const SFYA_RECEIPT_LAYOUTS = ["classic", "formal1", "formal3", "formal4"];
+
+/**
+ * Default used whenever the register setting is empty or unknown, so a bad
+ * value can never break printing.
+ */
+export const SFYA_DEFAULT_RECEIPT_LAYOUT = "formal4";
+
+export function normalizeReceiptLayout(value) {
+    return SFYA_RECEIPT_LAYOUTS.includes(value)
+        ? value
+        : SFYA_DEFAULT_RECEIPT_LAYOUT;
+}
+
+patch(OrderReceipt.prototype, {
+    /**
+     * Layout used by the current render. Reads the value exported with the
+     * printing payload (computed at print time from the register setting) and
+     * falls back to formal4 for empty/unknown values.
+     */
+    get sfyaReceiptLayout() {
+        return normalizeReceiptLayout(this.props.data?.receiptLayout);
+    },
+});
 
 patch(PosOrder.prototype, {
     /**
@@ -48,6 +79,15 @@ patch(PosOrder.prototype, {
         const changeDue = Math.max(0, paymentReceived + onCredit - total);
         const grandTotalWithPrev = total + prevBalanceRaw; // signed; negative = customer credit
 
+        const paymentSummary = [
+            ...new Set(
+                payments
+                    .filter((p) => !p.is_change)
+                    .map((p) => p.payment_method_id?.name)
+                    .filter(Boolean)
+            ),
+        ].join(", ");
+
         let dateOnly = "";
         let timeOnly = "";
         if (this.date_order) {
@@ -90,6 +130,10 @@ patch(PosOrder.prototype, {
             changeDue,
             grandTotalWithPrev,
             invoiceNo: (this.pos_reference || "").replace(/^Order\s+/, "").trim(),
+            paymentSummary,
+            // Layout is resolved at print time, so reprints always use the
+            // layout currently selected on the register.
+            receiptLayout: normalizeReceiptLayout(this.config?.sfya_receipt_layout),
         };
     },
 });

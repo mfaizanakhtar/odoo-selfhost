@@ -1,108 +1,384 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates id="template" xml:space="preserve">
 
+    <!--
+        Shared money-row fragments.
+
+        Every formal layout renders these four fragments in the same order, so
+        the labels, conditions and amounts can never drift between layouts:
+
+            Sale       : Subtotal, Discount, Invoice Total
+            Account    : Previous Balance, Advance on Account
+            Settlement : Grand Total, Payment Received, On Credit, Change Due
+            Balance    : Total Balance Due (always shown, even when zero)
+
+        Read top to bottom that is exactly the required money-row order.
+        `d` (printing payload) and `fmt` (formatCurrency) are passed by each
+        t-call so the fragments do not depend on the caller's scope.
+    -->
+
+    <t t-name="sfya_pos_receipt.MoneyRowsSale">
+        <div class="sfya-money-row">
+            <span class="sfya-money-label">Subtotal</span>
+            <span class="sfya-money-value" t-esc="fmt(d.total_without_tax or 0)"/>
+        </div>
+        <div class="sfya-money-row" t-if="(d.total_discount or 0) &gt; 0">
+            <span class="sfya-money-label">Discount</span>
+            <span class="sfya-money-value">-<t t-esc="fmt(d.total_discount)"/></span>
+        </div>
+        <div class="sfya-money-row">
+            <span class="sfya-money-label">Invoice Total</span>
+            <span class="sfya-money-value" t-esc="fmt(d.amount_total or 0)"/>
+        </div>
+    </t>
+
+    <t t-name="sfya_pos_receipt.MoneyRowsAccount">
+        <div class="sfya-money-row" t-if="(d.prevDue or 0) &gt; 0">
+            <span class="sfya-money-label">Previous Balance</span>
+            <span class="sfya-money-value" t-esc="fmt(d.prevDue)"/>
+        </div>
+        <div class="sfya-money-row" t-if="(d.advance or 0) &gt; 0">
+            <span class="sfya-money-label">Advance on Account</span>
+            <span class="sfya-money-value" t-esc="fmt(d.advance)"/>
+        </div>
+    </t>
+
+    <t t-name="sfya_pos_receipt.MoneyRowsSettlement">
+        <div class="sfya-money-row sfya-row-emphasis sfya-row-rule-top">
+            <span class="sfya-money-label">Grand Total</span>
+            <span class="sfya-money-value" t-esc="fmt(d.grandTotalWithPrev or 0)"/>
+        </div>
+        <div class="sfya-money-row">
+            <span class="sfya-money-label">Payment Received</span>
+            <span class="sfya-money-value" t-esc="fmt(d.paymentReceived or 0)"/>
+        </div>
+        <div class="sfya-money-row" t-if="(d.onCredit or 0) &gt; 0">
+            <span class="sfya-money-label">On Credit</span>
+            <span class="sfya-money-value" t-esc="fmt(d.onCredit)"/>
+        </div>
+        <div class="sfya-money-row" t-if="(d.changeDue or 0) &gt; 0">
+            <span class="sfya-money-label">Change Due</span>
+            <span class="sfya-money-value" t-esc="fmt(d.changeDue)"/>
+        </div>
+    </t>
+
+    <t t-name="sfya_pos_receipt.MoneyRowBalance">
+        <div class="sfya-balance-band">
+            <span class="sfya-money-label">Total Balance Due</span>
+            <span class="sfya-money-value" t-esc="fmt(d.balanceDue or 0)"/>
+        </div>
+    </t>
+
     <t t-name="sfya_pos_receipt.OrderReceipt"
        t-inherit="point_of_sale.OrderReceipt"
        t-inherit-mode="extension">
 
-        <!-- 1. Replace ReceiptHeader subcomponent with SFYA header markup -->
-        <xpath expr="//ReceiptHeader" position="replace">
-            <div class="sfya-header">
-                <div class="sfya-company" t-esc="props.data.headerData.company.name"/>
-                <div t-if="props.data.headerData.company.street"
-                     t-esc="props.data.headerData.company.street"/>
-                <div t-if="props.data.headerData.company.phone"
-                     t-esc="props.data.headerData.company.phone"/>
-            </div>
-            <div class="sfya-separator"/>
-            <div class="sfya-title">SALES INVOICE</div>
-            <div class="sfya-separator"/>
-            <div class="sfya-info">
-                <div t-if="props.data.partnerName">
-                    Customer: <t t-esc="props.data.partnerName"/>
-                </div>
-                <div class="sfya-info-pair">
-                    <span>Date : <t t-esc="props.data.dateOnly"/></span>
-                    <span>Time : <t t-esc="props.data.timeOnly"/></span>
-                </div>
-                <div class="sfya-info-pair">
-                    <span>Invoice # : <t t-esc="props.data.invoiceNo"/></span>
-                    <span t-if="props.data.cashier">Sales By : <t t-esc="props.data.cashier"/></span>
-                </div>
-            </div>
-            <div class="sfya-separator"/>
+        <!-- Layout class on the receipt root: drives all layout-specific CSS.
+             t-att-class is merged with the static class="pos-receipt p-2". -->
+        <xpath expr="//div[hasclass('pos-receipt')]" position="attributes">
+            <attribute name="t-att-class">'sfya-receipt-' + this.sfyaReceiptLayout</attribute>
         </xpath>
 
-        <!-- 2. Replace upstream OrderWidget with SFYA 4-col table -->
+        <!-- 1. Header: one branch per layout. -->
+        <xpath expr="//ReceiptHeader" position="replace">
+
+            <!-- classic: the original SFYA receipt, kept verbatim. -->
+            <t t-if="this.sfyaReceiptLayout === 'classic'">
+                <div class="sfya-header">
+                    <div class="sfya-company" t-esc="props.data.headerData.company.name"/>
+                    <div t-if="props.data.headerData.company.street"
+                         t-esc="props.data.headerData.company.street"/>
+                    <div t-if="props.data.headerData.company.phone"
+                         t-esc="props.data.headerData.company.phone"/>
+                </div>
+                <div class="sfya-separator"/>
+                <div class="sfya-title">SALES INVOICE</div>
+                <div class="sfya-separator"/>
+                <div class="sfya-info">
+                    <div t-if="props.data.partnerName">
+                        Customer: <t t-esc="props.data.partnerName"/>
+                    </div>
+                    <div class="sfya-info-pair">
+                        <span>Date : <t t-esc="props.data.dateOnly"/></span>
+                        <span>Time : <t t-esc="props.data.timeOnly"/></span>
+                    </div>
+                    <div class="sfya-info-pair">
+                        <span>Invoice # : <t t-esc="props.data.invoiceNo"/></span>
+                        <span t-if="props.data.cashier">Sales By : <t t-esc="props.data.cashier"/></span>
+                    </div>
+                </div>
+                <div class="sfya-separator"/>
+            </t>
+
+            <!-- formal1: company left / INVOICE right, 3-column meta band. -->
+            <t t-elif="this.sfyaReceiptLayout === 'formal1'">
+                <div class="sfya-doc-head">
+                    <div class="sfya-doc-company">
+                        <div class="sfya-doc-company-name" t-esc="props.data.headerData.company.name"/>
+                        <div t-if="props.data.headerData.company.street"
+                             t-esc="props.data.headerData.company.street"/>
+                        <div t-if="props.data.headerData.company.phone"
+                             t-esc="props.data.headerData.company.phone"/>
+                    </div>
+                    <div class="sfya-doc-side">
+                        <div class="sfya-doc-title">INVOICE</div>
+                        <div class="sfya-doc-no">#<t t-esc="props.data.invoiceNo"/></div>
+                    </div>
+                </div>
+                <div class="sfya-meta-band">
+                    <div class="sfya-meta-cell">
+                        <span class="sfya-meta-label">Date</span>
+                        <span class="sfya-meta-value" t-esc="props.data.dateOnly"/>
+                        <span class="sfya-meta-sub" t-esc="props.data.timeOnly"/>
+                    </div>
+                    <div class="sfya-meta-cell">
+                        <span class="sfya-meta-label">Cashier</span>
+                        <span class="sfya-meta-value" t-esc="props.data.cashier or '-'"/>
+                    </div>
+                    <div class="sfya-meta-cell">
+                        <span class="sfya-meta-label">Payment</span>
+                        <span class="sfya-meta-value" t-esc="props.data.paymentSummary or '-'"/>
+                    </div>
+                </div>
+                <div class="sfya-billed">
+                    <div class="sfya-billed-label">BILLED TO</div>
+                    <div class="sfya-billed-name" t-esc="props.data.partnerName or 'Walk-in Customer'"/>
+                </div>
+            </t>
+
+            <!-- formal3: company left / INVOICE right, boxed BILLED TO panel. -->
+            <t t-elif="this.sfyaReceiptLayout === 'formal3'">
+                <div class="sfya-doc-head">
+                    <div class="sfya-doc-company">
+                        <div class="sfya-doc-company-name" t-esc="props.data.headerData.company.name"/>
+                        <div t-if="props.data.headerData.company.street"
+                             t-esc="props.data.headerData.company.street"/>
+                        <div t-if="props.data.headerData.company.phone"
+                             t-esc="props.data.headerData.company.phone"/>
+                    </div>
+                    <div class="sfya-doc-side">
+                        <div class="sfya-doc-title">INVOICE</div>
+                        <div class="sfya-doc-no">#<t t-esc="props.data.invoiceNo"/></div>
+                    </div>
+                </div>
+                <div class="sfya-billed sfya-billed-boxed">
+                    <div class="sfya-billed-label">BILLED TO</div>
+                    <div class="sfya-billed-name" t-esc="props.data.partnerName or 'Walk-in Customer'"/>
+                    <div class="sfya-billed-meta">
+                        <div>
+                            <span class="sfya-meta-inline-label">Cashier</span>
+                            <t t-esc="props.data.cashier or '-'"/>
+                        </div>
+                        <div>
+                            <span class="sfya-meta-inline-label">Date</span>
+                            <t t-esc="props.data.dateOnly"/>
+                            <t t-esc="props.data.timeOnly"/>
+                        </div>
+                    </div>
+                </div>
+            </t>
+
+            <!-- formal4 (default): compact header with customer/date lines. -->
+            <t t-else="">
+                <div class="sfya-compact-head">
+                    <div class="sfya-compact-top">
+                        <span class="sfya-compact-company" t-esc="props.data.headerData.company.name"/>
+                        <span class="sfya-compact-invoice">INVOICE #<t t-esc="props.data.invoiceNo"/></span>
+                    </div>
+                    <div class="sfya-compact-line">
+                        <span class="sfya-compact-label">Customer:</span>
+                        <span class="sfya-compact-value" t-esc="props.data.partnerName or 'Walk-in Customer'"/>
+                    </div>
+                    <div class="sfya-compact-line">
+                        <span class="sfya-compact-label">Date:</span>
+                        <span class="sfya-compact-value"><t t-esc="props.data.dateOnly"/> <t t-esc="props.data.timeOnly"/></span>
+                        <span class="sfya-compact-label sfya-compact-label-end">Cashier:</span>
+                        <span class="sfya-compact-value" t-esc="props.data.cashier or '-'"/>
+                    </div>
+                </div>
+                <div class="sfya-separator"/>
+            </t>
+        </xpath>
+
+        <!-- 2. Items: same four columns (ITEM, QTY, RATE, AMOUNT) in every layout. -->
         <xpath expr="//OrderWidget" position="replace">
-            <table class="sfya-lines-table">
+            <table t-attf-class="sfya-lines-table sfya-lines-{{ this.sfyaReceiptLayout }}">
                 <thead>
                     <tr>
-                        <th class="sfya-name">Product</th>
-                        <th class="sfya-num">Qty</th>
-                        <th class="sfya-num">Rate</th>
-                        <th class="sfya-num">Total</th>
+                        <th class="sfya-name">
+                            <t t-if="this.sfyaReceiptLayout === 'classic'">Product</t>
+                            <t t-else="">ITEM</t>
+                        </th>
+                        <th class="sfya-num sfya-qty">
+                            <t t-if="this.sfyaReceiptLayout === 'classic'">Qty</t>
+                            <t t-else="">QTY</t>
+                        </th>
+                        <th class="sfya-num sfya-rate">
+                            <t t-if="this.sfyaReceiptLayout === 'classic'">Rate</t>
+                            <t t-else="">RATE</t>
+                        </th>
+                        <th class="sfya-num sfya-amount">
+                            <t t-if="this.sfyaReceiptLayout === 'classic'">Total</t>
+                            <t t-else="">AMOUNT</t>
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
                     <tr t-foreach="props.data.orderlines" t-as="line" t-key="line_index">
                         <td class="sfya-name" t-esc="line.productName"/>
-                        <td class="sfya-num" t-esc="line.qty"/>
-                        <td class="sfya-num" t-esc="line.unitPrice"/>
-                        <td class="sfya-num" t-esc="line.price"/>
+                        <td class="sfya-num sfya-qty" t-esc="line.qty"/>
+                        <td class="sfya-num sfya-rate" t-esc="line.unitPrice"/>
+                        <td class="sfya-num sfya-amount" t-esc="line.price"/>
                     </tr>
                 </tbody>
             </table>
             <div class="sfya-separator"/>
-            <div class="sfya-total-qty">Total Qty : <span class="sfya-bold"><t t-esc="props.data.totalQty"/></span></div>
-            <div class="sfya-separator"/>
+            <t t-if="this.sfyaReceiptLayout === 'classic'">
+                <div class="sfya-total-qty">Total Qty : <span class="sfya-bold"><t t-esc="props.data.totalQty"/></span></div>
+                <div class="sfya-separator"/>
+            </t>
         </xpath>
 
-        <!-- 3. Replace the whole taxTotals+totals+payment+change block with SFYA totals -->
+        <!-- 3. Totals: same money rows, laid out per layout. -->
         <xpath expr="//div[hasclass('pos-receipt-taxes')]" position="replace">
-            <div class="sfya-totals">
-                <div class="sfya-total-row">
-                    <span>Subtotal</span>
-                    <span t-esc="props.formatCurrency(props.data.total_without_tax)"/>
+
+            <!-- classic: the original SFYA totals block, kept verbatim. -->
+            <t t-if="this.sfyaReceiptLayout === 'classic'">
+                <div class="sfya-totals">
+                    <div class="sfya-total-row">
+                        <span>Subtotal</span>
+                        <span t-esc="props.formatCurrency(props.data.total_without_tax)"/>
+                    </div>
+                    <div class="sfya-total-row" t-if="props.data.total_discount &gt; 0">
+                        <span>Discount</span>
+                        <span>-<t t-esc="props.formatCurrency(props.data.total_discount)"/></span>
+                    </div>
+                    <div class="sfya-total-row">
+                        <span>Invoice Total</span>
+                        <span t-esc="props.formatCurrency(props.data.amount_total)"/>
+                    </div>
+                    <div class="sfya-total-row" t-if="props.data.prevDue &gt; 0">
+                        <span>Previous Balance</span>
+                        <span t-esc="props.formatCurrency(props.data.prevDue)"/>
+                    </div>
+                    <div class="sfya-total-row" t-if="props.data.advance &gt; 0">
+                        <span>Advance on Account</span>
+                        <span t-esc="props.formatCurrency(props.data.advance)"/>
+                    </div>
+                    <div class="sfya-total-row sfya-grand">
+                        <span>Grand Total</span>
+                        <span t-esc="props.formatCurrency(props.data.grandTotalWithPrev)"/>
+                    </div>
+                    <div class="sfya-total-row">
+                        <span>Payment Received</span>
+                        <span t-esc="props.formatCurrency(props.data.paymentReceived)"/>
+                    </div>
+                    <div class="sfya-total-row" t-if="props.data.onCredit &gt; 0">
+                        <span>On Credit (Customer A/c)</span>
+                        <span t-esc="props.formatCurrency(props.data.onCredit)"/>
+                    </div>
+                    <div class="sfya-separator"/>
+                    <div class="sfya-total-row sfya-grand" t-if="props.data.changeDue &gt; 0">
+                        <span>Change Due</span>
+                        <span t-esc="props.formatCurrency(props.data.changeDue)"/>
+                    </div>
+                    <div class="sfya-total-row sfya-grand">
+                        <span>Total Balance Due</span>
+                        <span t-esc="props.formatCurrency(props.data.balanceDue)"/>
+                    </div>
                 </div>
-                <div class="sfya-total-row" t-if="props.data.total_discount &gt; 0">
-                    <span>Discount</span>
-                    <span>-<t t-esc="props.formatCurrency(props.data.total_discount)"/></span>
+            </t>
+
+            <!-- formal1: structured grid + signature line. -->
+            <t t-elif="this.sfyaReceiptLayout === 'formal1'">
+                <div class="sfya-money sfya-f1-money">
+                    <t t-call="sfya_pos_receipt.MoneyRowsSale">
+                        <t t-set="d" t-value="props.data"/>
+                        <t t-set="fmt" t-value="props.formatCurrency"/>
+                    </t>
+                    <t t-call="sfya_pos_receipt.MoneyRowsAccount">
+                        <t t-set="d" t-value="props.data"/>
+                        <t t-set="fmt" t-value="props.formatCurrency"/>
+                    </t>
+                    <t t-call="sfya_pos_receipt.MoneyRowsSettlement">
+                        <t t-set="d" t-value="props.data"/>
+                        <t t-set="fmt" t-value="props.formatCurrency"/>
+                    </t>
+                    <t t-call="sfya_pos_receipt.MoneyRowBalance">
+                        <t t-set="d" t-value="props.data"/>
+                        <t t-set="fmt" t-value="props.formatCurrency"/>
+                    </t>
                 </div>
-                <div class="sfya-total-row">
-                    <span>Invoice Total</span>
-                    <span t-esc="props.formatCurrency(props.data.amount_total)"/>
+                <div class="sfya-signature">
+                    <div class="sfya-signature-line"/>
+                    <div class="sfya-signature-label">Authorized Signature</div>
                 </div>
-                <div class="sfya-total-row" t-if="props.data.prevDue > 0">
-                    <span>Previous Balance</span>
-                    <span t-esc="props.formatCurrency(props.data.prevDue)"/>
+            </t>
+
+            <!-- formal3: statement with terms + signature. -->
+            <t t-elif="this.sfyaReceiptLayout === 'formal3'">
+                <div class="sfya-money sfya-f3-money">
+                    <t t-call="sfya_pos_receipt.MoneyRowsSale">
+                        <t t-set="d" t-value="props.data"/>
+                        <t t-set="fmt" t-value="props.formatCurrency"/>
+                    </t>
+                    <t t-call="sfya_pos_receipt.MoneyRowsAccount">
+                        <t t-set="d" t-value="props.data"/>
+                        <t t-set="fmt" t-value="props.formatCurrency"/>
+                    </t>
+                    <t t-call="sfya_pos_receipt.MoneyRowsSettlement">
+                        <t t-set="d" t-value="props.data"/>
+                        <t t-set="fmt" t-value="props.formatCurrency"/>
+                    </t>
+                    <t t-call="sfya_pos_receipt.MoneyRowBalance">
+                        <t t-set="d" t-value="props.data"/>
+                        <t t-set="fmt" t-value="props.formatCurrency"/>
+                    </t>
                 </div>
-                <div class="sfya-total-row" t-if="props.data.advance > 0">
-                    <span>Advance on Account</span>
-                    <span t-esc="props.formatCurrency(props.data.advance)"/>
+                <div class="sfya-terms">
+                    <div class="sfya-terms-label">Terms</div>
+                    <div class="sfya-terms-text" t-esc="props.data.footer or 'Goods once sold are not returnable or exchangeable unless defective.'"/>
                 </div>
-                <div class="sfya-total-row sfya-grand">
-                    <span>Grand Total</span>
-                    <span t-esc="props.formatCurrency(props.data.grandTotalWithPrev)"/>
+                <div class="sfya-signature">
+                    <div class="sfya-signature-line"/>
+                    <div class="sfya-signature-label">Authorized Signature</div>
                 </div>
-                <div class="sfya-total-row">
-                    <span>Payment Received</span>
-                    <span t-esc="props.formatCurrency(props.data.paymentReceived)"/>
+            </t>
+
+            <!-- formal4 (default): ledger split, then full-width settlement. -->
+            <t t-else="">
+                <div class="sfya-ledger"
+                     t-att-class="((props.data.prevDue or 0) &gt; 0 or (props.data.advance or 0) &gt; 0) ? 'sfya-ledger-split' : 'sfya-ledger-single'">
+                    <div class="sfya-ledger-col">
+                        <div class="sfya-ledger-head">SALE</div>
+                        <t t-call="sfya_pos_receipt.MoneyRowsSale">
+                            <t t-set="d" t-value="props.data"/>
+                            <t t-set="fmt" t-value="props.formatCurrency"/>
+                        </t>
+                    </div>
+                    <div class="sfya-ledger-col">
+                        <div class="sfya-ledger-head">ACCOUNT</div>
+                        <t t-call="sfya_pos_receipt.MoneyRowsAccount">
+                            <t t-set="d" t-value="props.data"/>
+                            <t t-set="fmt" t-value="props.formatCurrency"/>
+                        </t>
+                    </div>
                 </div>
-                <div class="sfya-total-row" t-if="props.data.onCredit > 0">
-                    <span>On Credit (Customer A/c)</span>
-                    <span t-esc="props.formatCurrency(props.data.onCredit)"/>
+                <div class="sfya-money sfya-f4-money">
+                    <t t-call="sfya_pos_receipt.MoneyRowsSettlement">
+                        <t t-set="d" t-value="props.data"/>
+                        <t t-set="fmt" t-value="props.formatCurrency"/>
+                    </t>
+                    <t t-call="sfya_pos_receipt.MoneyRowBalance">
+                        <t t-set="d" t-value="props.data"/>
+                        <t t-set="fmt" t-value="props.formatCurrency"/>
+                    </t>
                 </div>
-                <div class="sfya-separator"/>
-                <div class="sfya-total-row sfya-grand" t-if="props.data.changeDue > 0">
-                    <span>Change Due</span>
-                    <span t-esc="props.formatCurrency(props.data.changeDue)"/>
+                <div class="sfya-signature">
+                    <div class="sfya-signature-line"/>
+                    <div class="sfya-signature-label">Authorized Signature</div>
                 </div>
-                <div class="sfya-total-row sfya-grand">
-                    <span>Total Balance Due</span>
-                    <span t-esc="props.formatCurrency(props.data.balanceDue)"/>
-                </div>
-            </div>
+            </t>
         </xpath>
 
         <!-- 4. Remove the upstream stand-alone TOTAL / rounding / paymentlines / change block.
@@ -132,7 +408,8 @@
         </xpath>
 
         <!-- 6. Remove the upstream pos-receipt-center-align footer div
-             (renders props.data.footer from pos.config.receipt_footer). -->
+             (renders props.data.footer from pos.config.receipt_footer).
+             formal3 renders that text itself in its Terms block. -->
         <xpath expr="//div[hasclass('pos-receipt-center-align')]" position="replace">
             <t/>
         </xpath>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="pos_config_view_form_sfya_receipt_layout" model="ir.ui.view">
+        <field name="name">pos.config.form.inherit.sfya.receipt.layout</field>
+        <field name="model">pos.config</field>
+        <field name="inherit_id" ref="point_of_sale.pos_config_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="inside">
+                <!-- Receipt section: which receipt layout this register prints. -->
+                <div class="row mt16 o_settings_container"
+                     id="sfya_receipt_layout_section"
+                     invisible="context.get('pos_config_create_mode', False)">
+                    <setting string="Receipt Layout"
+                             id="sfya_receipt_layout_setting"
+                             help="Choose the layout printed by this Point of Sale: Classic (existing SFYA receipt), Formal 1 (structured grid), Formal 3 (statement) or Formal 4 (ledger split). Reload the POS after changing it; reprints use the layout selected at print time.">
+                        <field name="sfya_receipt_layout"
+                               groups="point_of_sale.group_pos_manager"/>
+                    </setting>
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>
