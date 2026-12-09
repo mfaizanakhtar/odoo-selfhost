@@ -200,7 +200,7 @@
                         <span class="sfya-compact-value" t-esc="props.data.cashier or '-'"/>
                     </div>
                 </div>
-                <div class="sfya-separator"/>
+                <div class="sfya-rule"/>
             </t>
         </xpath>
 
@@ -236,7 +236,8 @@
                     </tr>
                 </tbody>
             </table>
-            <div t-attf-class="sfya-items-rule {{ 'sfya-separator' if this.sfyaReceiptLayout == 'classic' else 'sfya-rule' }}"/>
+            <div t-if="this.sfyaReceiptLayout === 'classic'" class="sfya-separator"/>
+            <div t-else="" class="sfya-rule"/>
             <t t-if="this.sfyaReceiptLayout === 'classic'">
                 <div class="sfya-total-qty">Total Qty : <span class="sfya-bold"><t t-esc="props.data.totalQty"/></span></div>
                 <div class="sfya-separator"/>

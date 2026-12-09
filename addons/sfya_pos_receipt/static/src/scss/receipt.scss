@@ -506,9 +506,11 @@
 @page {
     // Ask the print dialog for an 80mm roll page. Without an explicit size,
     // macOS falls back to its default paper (Letter/A4) and scales or clips
-    // the slip, while a Windows thermal driver masks the problem.
+    // the slip, while a Windows thermal driver masks the problem. Upstream
+    // adds @page padding: 15px, which shifts the slip on macOS.
     size: 80mm auto;
     margin: 0 !important;
+    padding: 0 !important;
 }
 
 @media print {
@@ -537,6 +539,9 @@
         height: auto !important;
         max-height: none !important;
         overflow: visible !important;
+        // Upstream sets `contain: paint`, which clips the slip to its box and
+        // can drop the header when the print clone is scrolled or resized.
+        contain: none !important;
         margin: 0 auto !important;
         padding: 2mm !important;
         box-sizing: border-box !important;
