@@ -508,7 +508,10 @@
     // macOS falls back to its default paper (Letter/A4) and scales or clips
     // the slip, while a Windows thermal driver masks the problem. Upstream
     // adds @page padding: 15px, which shifts the slip on macOS.
-    size: 80mm auto;
+    // `size: 80mm auto` is invalid CSS and is ignored by every browser, so the
+    // height must be a length: 297mm is a full roll page and receipts paginate
+    // only if they exceed it.
+    size: 80mm 297mm;
     margin: 0 !important;
     padding: 0 !important;
 }
