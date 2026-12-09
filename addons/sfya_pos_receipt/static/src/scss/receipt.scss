@@ -17,6 +17,12 @@
         margin: 4px 0;
     }
 
+    // Formal layouts use a quiet solid rule instead of the classic dashed one.
+    .sfya-rule {
+        border-top: 1px solid #000;
+        margin: 3px 0;
+    }
+
     .sfya-center {
         text-align: center;
     }
@@ -498,20 +504,43 @@
 // padding each side leaves exactly 72mm of content (box-sizing: border-box).
 // Amounts stay right-aligned inside that width; nothing overflows the roll.
 @page {
+    // Ask the print dialog for an 80mm roll page. Without an explicit size,
+    // macOS falls back to its default paper (Letter/A4) and scales or clips
+    // the slip, while a Windows thermal driver masks the problem.
+    size: 80mm auto;
     margin: 0 !important;
 }
 
 @media print {
+    html,
+    body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+    }
+    // Odoo parks the print clone off-screen with a fixed size. Reset every
+    // positioning/size constraint so the whole slip, header included, prints
+    // instead of the scrolled viewport rectangle.
     .render-container {
-        left: 0 !important;
-        top: 0 !important;
+        position: static !important;
+        left: auto !important;
+        top: auto !important;
+        width: auto !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
     }
     .render-container .pos-receipt {
+        position: static !important;
         width: 76mm !important;
         max-width: 76mm !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
         margin: 0 auto !important;
         padding: 2mm !important;
         box-sizing: border-box !important;
+        page-break-inside: auto;
     }
 
     // Formal layouts carry more rows per millimetre; 14px (upstream print
