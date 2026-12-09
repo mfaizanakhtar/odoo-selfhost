@@ -58,8 +58,10 @@ class PosOrder(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         if not _internal_write_allowed():
+            # POS sync sends every order field, including these ones as empty
+            # values. Only reject an attempt to store an actual audit value.
             for vals in vals_list:
-                if set(vals) & set(self.PROTECTED_WHATSAPP_FIELDS):
+                if any(vals.get(field) for field in self.PROTECTED_WHATSAPP_FIELDS):
                     raise AccessError(_(
                         'WhatsApp receipt audit fields can only be set by the '
                         'WhatsApp receipt action.'
@@ -67,11 +69,17 @@ class PosOrder(models.Model):
         return super().create(vals_list)
 
     def write(self, vals):
-        if not _internal_write_allowed() and set(vals) & set(self.PROTECTED_WHATSAPP_FIELDS):
-            raise AccessError(_(
-                'WhatsApp receipt audit fields are read-only. Use the WhatsApp '
-                'receipt buttons in the Point of Sale.'
-            ))
+        if not _internal_write_allowed():
+            for field in self.PROTECTED_WHATSAPP_FIELDS:
+                if field not in vals:
+                    continue
+                # Allow the no-op empty values that POS sync sends, but never
+                # let a caller set, change or clear a recorded audit value.
+                if vals[field] or any(self.mapped(field)):
+                    raise AccessError(_(
+                        'WhatsApp receipt audit fields are read-only. Use the '
+                        'WhatsApp receipt buttons in the Point of Sale.'
+                    ))
         return super().write(vals)
 
     def _sfya_whatsapp_reference(self):

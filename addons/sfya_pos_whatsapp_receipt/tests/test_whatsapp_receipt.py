@@ -217,3 +217,30 @@ class TestWhatsAppReceipt(TestPointOfSaleCommon):
                 'amount_paid': 0.0,
                 'sfya_whatsapp_last_mode': 'direct',
             })
+
+    def test_pos_sync_empty_audit_values_are_allowed(self):
+        """POS sync sends every order field, including these ones as empty."""
+        order = self.env['pos.order'].create({
+            'session_id': self.session.id,
+            'partner_id': self.customer.id,
+            'state': 'paid',
+            'amount_total': 10.0,
+            'amount_tax': 0.0,
+            'amount_paid': 10.0,
+            'amount_return': 0.0,
+            'sfya_whatsapp_copied_at': False,
+            'sfya_whatsapp_copied_by_id': False,
+            'sfya_whatsapp_last_mode': False,
+            'sfya_whatsapp_last_phone': False,
+        })
+        order.write({
+            'sfya_whatsapp_copied_at': False,
+            'sfya_whatsapp_last_mode': False,
+            'sfya_whatsapp_last_phone': '',
+        })
+        order.sfya_whatsapp_log('direct', '923001234567')
+        # A recorded audit value can never be cleared afterwards.
+        with self.assertRaises(AccessError):
+            order.write({'sfya_whatsapp_last_mode': False})
+        with self.assertRaises(AccessError):
+            order.write({'sfya_whatsapp_last_phone': ''})
