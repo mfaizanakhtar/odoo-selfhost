@@ -1,11 +1,14 @@
 {
     'name': 'SFYA POS Receipt',
-    'version': '18.0.2.1.1',
-    'summary': 'SFYA-branded receipt layout for Point of Sale',
+    'version': '18.0.3.0.0',
+    'summary': 'SFYA-branded receipt layouts for Point of Sale',
     'category': 'Point of Sale',
     'author': 'SFYA Enterprises',
     'license': 'LGPL-3',
     'depends': ['point_of_sale', 'account'],
+    'data': [
+        'views/pos_config_views.xml',
+    ],
     'assets': {
         'point_of_sale._assets_pos': [
             'sfya_pos_receipt/static/src/app/order_receipt_patch.js',
