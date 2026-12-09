@@ -200,7 +200,7 @@
                         <span class="sfya-compact-value" t-esc="props.data.cashier or '-'"/>
                     </div>
                 </div>
-                <div class="sfya-separator"/>
+                <div class="sfya-rule"/>
             </t>
         </xpath>
 
@@ -236,7 +236,8 @@
                     </tr>
                 </tbody>
             </table>
-            <div class="sfya-separator"/>
+            <div t-if="this.sfyaReceiptLayout === 'classic'" class="sfya-separator"/>
+            <div t-else="" class="sfya-rule"/>
             <t t-if="this.sfyaReceiptLayout === 'classic'">
                 <div class="sfya-total-qty">Total Qty : <span class="sfya-bold"><t t-esc="props.data.totalQty"/></span></div>
                 <div class="sfya-separator"/>
@@ -407,8 +408,9 @@
         <!-- 5. Remove the bottom Powered by Odoo / order metadata footer
              (the div containing <p>Powered by Odoo</p>) -->
         <xpath expr="//p[normalize-space(text())='Powered by Odoo']/.." position="replace">
-            <div class="sfya-footer">Thank You For Shopping With Us</div>
-            <div class="sfya-powered">Powered by Odoo</div>
+            <t t-if="this.sfyaReceiptLayout === 'classic'">
+                <div class="sfya-footer">Thank You For Shopping With Us</div>
+            </t>
         </xpath>
 
         <!-- 6. Remove the upstream pos-receipt-center-align footer div
