@@ -1,4 +1,5 @@
 import { patch } from "@web/core/utils/patch";
+import { formatCurrency } from "@point_of_sale/app/models/utils/currency";
 import { PosOrder } from "@point_of_sale/app/models/pos_order";
 import { OrderReceipt } from "@point_of_sale/app/screens/receipt_screen/receipt/order_receipt";
 
@@ -56,12 +57,28 @@ patch(PosOrder.prototype, {
             typeof s === "string"
                 ? s.replace(/\s*Rs\.?\s*/gi, "").trim()
                 : s;
-        const cleanedOrderlines = (data.orderlines || []).map((l) => ({
-            ...l,
-            qty: stripTrailingZeros(l.qty),
-            unitPrice: stripCurrency(stripTrailingZeros(l.unitPrice)),
-            price: stripCurrency(stripTrailingZeros(l.price)),
-        }));
+        const sortedLines = this.getSortedOrderlines();
+        const cleanedOrderlines = (data.orderlines || []).map((l, index) => {
+            const line = sortedLines[index];
+            const grossUnit = line ? line.getUnitDisplayPriceBeforeDiscount() : null;
+            const grossAmount = line ? grossUnit * line.qty : null;
+            return {
+                ...l,
+                qty: stripTrailingZeros(l.qty),
+                unitPrice: stripCurrency(stripTrailingZeros(l.unitPrice)),
+                price: stripCurrency(stripTrailingZeros(l.price)),
+                // RATE and AMOUNT are shown before the discount so the printed
+                // Subtotal - Discount always equals the Invoice Total.
+                grossUnitPrice:
+                    grossUnit === null
+                        ? stripCurrency(stripTrailingZeros(l.unitPrice))
+                        : formatCurrency(grossUnit, this.currency),
+                grossPrice:
+                    grossAmount === null
+                        ? stripCurrency(stripTrailingZeros(l.price))
+                        : formatCurrency(grossAmount, this.currency),
+            };
+        });
 
         const total = this.get_total_with_tax();
         const payments = this.payment_ids || [];
@@ -122,6 +139,7 @@ patch(PosOrder.prototype, {
             timeOnly,
             totalQty,
             total_discount: totalDiscount,
+            subtotalGross: (data.total_without_tax || 0) + (data.total_discount || 0),
             paymentReceived,
             onCredit,
             prevDue,

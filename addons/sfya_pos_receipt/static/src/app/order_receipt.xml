@@ -20,11 +20,15 @@
     <t t-name="sfya_pos_receipt.MoneyRowsSale">
         <div class="sfya-money-row">
             <span class="sfya-money-label">Subtotal</span>
-            <span class="sfya-money-value" t-esc="fmt(d.total_without_tax or 0)"/>
+            <span class="sfya-money-value" t-esc="fmt(d.subtotalGross or 0)"/>
         </div>
         <div class="sfya-money-row" t-if="(d.total_discount or 0) &gt; 0">
             <span class="sfya-money-label">Discount</span>
             <span class="sfya-money-value">-<t t-esc="fmt(d.total_discount)"/></span>
+        </div>
+        <div class="sfya-money-row" t-if="(d.amount_tax or 0) &gt; 0">
+            <span class="sfya-money-label">Tax</span>
+            <span class="sfya-money-value" t-esc="fmt(d.amount_tax)"/>
         </div>
         <div class="sfya-money-row">
             <span class="sfya-money-label">Invoice Total</span>
@@ -227,8 +231,8 @@
                     <tr t-foreach="props.data.orderlines" t-as="line" t-key="line_index">
                         <td class="sfya-name" t-esc="line.productName"/>
                         <td class="sfya-num sfya-qty" t-esc="line.qty"/>
-                        <td class="sfya-num sfya-rate" t-esc="line.unitPrice"/>
-                        <td class="sfya-num sfya-amount" t-esc="line.price"/>
+                        <td class="sfya-num sfya-rate" t-esc="line.grossUnitPrice or line.unitPrice"/>
+                        <td class="sfya-num sfya-amount" t-esc="line.grossPrice or line.price"/>
                     </tr>
                 </tbody>
             </table>
@@ -247,7 +251,7 @@
                 <div class="sfya-totals">
                     <div class="sfya-total-row">
                         <span>Subtotal</span>
-                        <span t-esc="props.formatCurrency(props.data.total_without_tax)"/>
+                        <span t-esc="props.formatCurrency(props.data.subtotalGross or props.data.total_without_tax)"/>
                     </div>
                     <div class="sfya-total-row" t-if="props.data.total_discount &gt; 0">
                         <span>Discount</span>
