@@ -504,14 +504,11 @@
 // padding each side leaves exactly 72mm of content (box-sizing: border-box).
 // Amounts stay right-aligned inside that width; nothing overflows the roll.
 @page {
-    // Ask the print dialog for an 80mm roll page. Without an explicit size,
-    // macOS falls back to its default paper (Letter/A4) and scales or clips
-    // the slip, while a Windows thermal driver masks the problem. Upstream
-    // adds @page padding: 15px, which shifts the slip on macOS.
-    // `size: 80mm auto` is invalid CSS and is ignored by every browser, so the
-    // height must be a length: 297mm is a full roll page and receipts paginate
-    // only if they exceed it.
-    size: 80mm 297mm;
+    // Deliberately no `size`: paper selection belongs to the printer driver
+    // and the print dialog. Forcing a page size here overrode the driver and
+    // made receipts worse on printers that are not exactly that width.
+    // Only remove the 15px page padding that upstream adds, so the slip is not
+    // shifted on the paper.
     margin: 0 !important;
     padding: 0 !important;
 }
